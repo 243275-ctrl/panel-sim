@@ -4,64 +4,19 @@ import {
   useDispatchApp,
   useApp,
   type Device,
+  type Wire,
 } from "../state/store";
-import { TYPE_META, termCount } from "../data/library";
+import { termsOf, TYPE_META, termCount } from "../data/library";
 import { DeviceArt } from "../art/Pictorial";
 import { simulate } from "../solver/solver";
+import { terminalPos, wirePath, type Pt } from "./routing";
+import { WireGL, type GlWire } from "./WireGL";
 
 const SNAP = 20;
-const TERM_DX = 30;
 
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, v));
-
-/** Terminal position in content coords, honouring flip + rotation.
- * terms 0/1 sit on the sides (±30, 0); extra I/O terminals run across the
- * top (odd channels) and bottom edges — see termsOf() labels in library. */
-export function terminalPos(d: Device, term: number) {
-  const count = termCount(d.type);
-  let dx: number;
-  let dy: number;
-  if (term <= 1) {
-    dx = term === 0 ? -TERM_DX : TERM_DX;
-    dy = 0;
-  } else {
-    const extra = count - 2;
-    const topN = Math.ceil(extra / 2);
-    const botN = extra - topN;
-    const spread = (i: number, n: number) => (n <= 1 ? 0 : -18 + i * (36 / (n - 1)));
-    const idx = term - 2;
-    if (idx < topN) {
-      dx = spread(idx, topN);
-      dy = -31;
-    } else {
-      dx = spread(idx - topN, botN);
-      dy = 31;
-    }
-  }
-  if (d.flip) dx = -dx;
-  const rot = d.rot ?? 0;
-  const [rx, ry] =
-    rot === 90
-      ? [-dy, dx]
-      : rot === 180
-        ? [-dx, -dy]
-        : rot === 270
-          ? [dy, -dx]
-          : [dx, dy];
-  return { x: d.x + rx, y: d.y + ry };
-}
-
-/** SVG path for a wire: straight by default, polyline through user bends */
-export function wirePath(
-  pa: { x: number; y: number },
-  pb: { x: number; y: number },
-  bends?: { x: number; y: number }[],
-): string {
-  const pts = [pa, ...(bends ?? []), pb];
-  return pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
-}
 
 export function Canvas() {
   const s = useApp();
@@ -197,6 +152,20 @@ export function Canvas() {
       } else if (mod && (e.key === "y" || e.key === "Y")) {
         e.preventDefault();
         dispatch({ t: "redo" });
+      } else if (
+        mod &&
+        (e.key === "c" || e.key === "C") &&
+        s.selection?.kind === "w"
+      ) {
+        e.preventDefault();
+        dispatch({ t: "wireCopy", id: s.selection.id });
+      } else if (
+        mod &&
+        (e.key === "v" || e.key === "V") &&
+        s.selection?.kind === "w"
+      ) {
+        e.preventDefault();
+        dispatch({ t: "wirePaste", id: s.selection.id });
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         dispatch({ t: "deleteSel" });
@@ -263,7 +232,18 @@ export function Canvas() {
     const p = toLocal(e.clientX, e.clientY);
     if (s.wireFrom) {
       // armed: a plain click drops a bend point into the draft
-      dispatch({ t: "wireBend", x: p.x, y: p.y });
+      // (Shift constrains the bend to the horizontal/vertical of the origin)
+      let bx = p.x;
+      let by = p.y;
+      if (e.shiftKey) {
+        const od = s.devices.find((d) => d.id === s.wireFrom!.dev);
+        if (od) {
+          const o = terminalPos(od, s.wireFrom.term);
+          if (Math.abs(p.x - o.x) < Math.abs(p.y - o.y)) by = o.y;
+          else bx = o.x;
+        }
+      }
+      dispatch({ t: "wireBend", x: bx, y: by });
       return;
     }
     if (s.tool === "place" && s.placeType) {
@@ -307,6 +287,52 @@ export function Canvas() {
 
   const transform = `translate(${view.x} ${view.y}) scale(${view.k})`;
 
+  // one geometry pass feeds both layers: SVG hit/handles + WebGL tubes
+  const wireViews: {
+    w: Wire;
+    d: string;
+    bendsEff: Pt[];
+    pts: Pt[];
+    isLive: boolean;
+    isSel: boolean;
+  }[] = [];
+  for (const w of s.wires) {
+    const da = s.devices.find((d) => d.id === w.a.dev);
+    const db = s.devices.find((d) => d.id === w.b.dev);
+    if (!da || !db) continue;
+    const pa = terminalPos(da, w.a.term);
+    const pb = terminalPos(db, w.b.term);
+    const bendsEff = (w.bends ?? []).map((b, i) =>
+      vdrag && vdrag.id === w.id && vdrag.idx === i
+        ? { x: vdrag.x, y: vdrag.y }
+        : b,
+    );
+    wireViews.push({
+      w,
+      d: wirePath(pa, pb, w.bends ? bendsEff : undefined),
+      bendsEff,
+      pts: [pa, ...bendsEff, pb],
+      isLive: s.running && sim.live.has(w.id),
+      isSel: s.selection?.kind === "w" && s.selection.id === w.id,
+    });
+  }
+  const glWires: GlWire[] = wireViews.map((v) => ({
+    id: v.w.id,
+    pts: v.pts,
+    color: v.w.color ?? null,
+    thickness: v.w.thickness ?? 2,
+    live: v.isLive,
+    sel: v.isSel,
+  }));
+  const glPreview: Pt[] | null =
+    fromPos && mouse
+      ? [
+          fromPos,
+          ...(s.wireFrom?.bends ?? []),
+          { x: snap(mouse.x), y: snap(mouse.y) },
+        ]
+      : null;
+
   return (
     <div className="canvas-wrap">
       {s.running && sim.faults.length > 0 && (
@@ -318,16 +344,8 @@ export function Canvas() {
           {sim.faults.length > 1 && ` (+${sim.faults.length - 1} more)`}
         </div>
       )}
-      <svg
-        ref={svgRef}
-        className={`canvas tool-${s.tool}`}
-        onClick={onSurfaceClick}
-        onPointerDown={onSurfacePointerDown}
-        onPointerMove={onSurfacePointerMove}
-        onPointerUp={onSurfacePointerUp}
-        onPointerLeave={() => setMouse(null)}
-        onContextMenu={onSurfaceContextMenu}
-      >
+      {/* back layer: canvas colour + grid (visual only, no pointer events) */}
+      <svg className="canvas canvas-back" aria-hidden="true">
         <defs>
           <pattern
             id="gridMinor"
@@ -358,10 +376,8 @@ export function Canvas() {
             />
           </pattern>
         </defs>
-
         <g transform={transform}>
           <rect
-            data-bg="1"
             x={-4000}
             y={-4000}
             width={12000}
@@ -369,12 +385,37 @@ export function Canvas() {
             fill="var(--color-canvas)"
           />
           <rect
-            data-bg="1"
             x={-4000}
             y={-4000}
             width={12000}
             height={12000}
             fill="url(#gridMajor)"
+          />
+        </g>
+      </svg>
+
+      {/* wires: real WebGL tubes — interaction stays in the front SVG */}
+      <WireGL wires={glWires} preview={glPreview} view={view} />
+
+      {/* front layer: every interaction, device, handle and annotation */}
+      <svg
+        ref={svgRef}
+        className={`canvas canvas-front tool-${s.tool}`}
+        onClick={onSurfaceClick}
+        onPointerDown={onSurfacePointerDown}
+        onPointerMove={onSurfacePointerMove}
+        onPointerUp={onSurfacePointerUp}
+        onPointerLeave={() => setMouse(null)}
+        onContextMenu={onSurfaceContextMenu}
+      >
+        <g transform={transform}>
+          <rect
+            data-bg="1"
+            x={-4000}
+            y={-4000}
+            width={12000}
+            height={12000}
+            fill="transparent"
           />
 
           {/* panel board backdrop (our own generic enclosure + DIN rails) */}
@@ -395,24 +436,11 @@ export function Canvas() {
           </g>
 
           {/* wires */}
-          {s.wires.map((w) => {
-            const da = s.devices.find((d) => d.id === w.a.dev);
-            const db = s.devices.find((d) => d.id === w.b.dev);
-            if (!da || !db) return null;
-            const pa = terminalPos(da, w.a.term);
-            const pb = terminalPos(db, w.b.term);
-            const isLive = s.running && sim.live.has(w.id);
-            const isSel =
-              s.selection?.kind === "w" && s.selection.id === w.id;
-            const bendsEff = (w.bends ?? []).map((b, i) =>
-              vdrag && vdrag.id === w.id && vdrag.idx === i
-                ? { x: vdrag.x, y: vdrag.y }
-                : b,
-            );
-            const d = wirePath(pa, pb, w.bends ? bendsEff : undefined);
-            const pts = [pa, ...bendsEff, pb];
+          {wireViews.map((v) => {
+            const { w, d, bendsEff, pts, isSel } = v;
             return (
               <g key={w.id}>
+                {/* invisible fat hit path — selection/hover live here */}
                 <path
                   d={d}
                   stroke="transparent"
@@ -425,20 +453,7 @@ export function Canvas() {
                       dispatch({ t: "select", sel: { kind: "w", id: w.id } });
                   }}
                 />
-                <path
-                  d={d}
-                  className={isLive ? "wire hot" : "wire"}
-                  style={
-                    isLive
-                      ? undefined // CSS .wire.hot owns the live look
-                      : isSel
-                        ? { stroke: "var(--color-accent)" }
-                        : w.color
-                          ? { stroke: w.color }
-                          : undefined
-                  }
-                  pointerEvents="none"
-                />
+                {/* bend handles (drag = move, double-click = remove) */}
                 {isSel &&
                   bendsEff.map((b, i) => (
                     <circle
@@ -494,28 +509,7 @@ export function Canvas() {
             );
           })}
 
-          {/* wire preview — shows whenever a draft is armed (any tool) */}
-          {fromPos && mouse && (
-            <path
-              d={wirePath(
-                fromPos,
-                { x: snap(mouse.x), y: snap(mouse.y) },
-                s.wireFrom?.bends,
-              )}
-              className="wire preview"
-              pointerEvents="none"
-            />
-          )}
-          {(s.wireFrom?.bends ?? []).map((b, i) => (
-            <circle
-              key={`b${i}`}
-              cx={b.x}
-              cy={b.y}
-              r={4 / Math.max(0.6, view.k)}
-              fill="var(--color-accent)"
-              pointerEvents="none"
-            />
-          ))}
+          {/* wire preview is drawn by WireGL (dashed accent tube) */}
 
           {/* devices */}
           {s.devices.map((d) => (
@@ -682,7 +676,9 @@ function DeviceG(props: {
               data-dev={d.id}
               data-term={t}
               onPointerDown={(e) => props.onTerminalPointerDown(e, d, t)}
-            />
+            >
+              <title>{`${d.name} · ${termsOf(d.type)[t] ?? t + 1}`}</title>
+            </circle>
           </g>
         );
       })}

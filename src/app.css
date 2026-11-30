@@ -322,6 +322,21 @@ body {
   display: block;
   touch-action: none;
 }
+.canvas-back,
+.canvas-front,
+.wire-gl-host {
+  position: absolute;
+  inset: 0;
+}
+.canvas-back {
+  pointer-events: none;
+}
+.wire-gl {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .canvas.tool-place,
 .canvas.tool-wire {
   cursor: crosshair;
@@ -424,6 +439,51 @@ body {
 }
 .swatch.c-black {
   background: #2d3339;
+}
+.swatch.c-yellow {
+  background: #e8c547;
+}
+.swatch.c-orange {
+  background: #e07b39;
+}
+.swatch.c-gray {
+  background: #8b93a1;
+}
+.seg {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.seg button {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.seg button:hover:not(:disabled) {
+  border-color: var(--color-text-muted);
+}
+.seg button.on {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+.seg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.seg button.danger {
+  color: #c0392b;
+  border-color: #e6b0aa;
+}
+.seg button.danger:hover {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
 }
 .sel-ring {
   fill: rgba(47, 91, 234, 0.08);

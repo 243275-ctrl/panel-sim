@@ -69,9 +69,7 @@ async function rasterise(svg: SVGSVGElement, scale: number): Promise<HTMLCanvasE
     canvas.height = h * scale;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("canvas 2d unavailable");
-    const bg = getComputedStyle(svg).backgroundColor;
-    ctx.fillStyle = !bg || bg === "rgba(0, 0, 0, 0)" ? "#ffffff" : bg;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // no fill: layers composite transparently over the shared background
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return canvas;
   } finally {
@@ -146,16 +144,45 @@ export function buildPdfFromJpeg(jpeg: Uint8Array, pxW: number, pxH: number): Ui
   return out;
 }
 
-export async function exportPanelPng(svg: SVGSVGElement, projectName: string): Promise<void> {
-  const canvas = await rasterise(svg, 2);
+/**
+ * Composite the three live layers — grid SVG, WebGL wire canvas, interaction
+ * SVG — onto one bitmap (the panel exactly as seen on screen).
+ */
+async function compositePanel(scale: number): Promise<HTMLCanvasElement> {
+  const back = document.querySelector<SVGSVGElement>(".canvas-back");
+  const front =
+    document.querySelector<SVGSVGElement>(".canvas-front") ??
+    document.querySelector<SVGSVGElement>("svg.canvas");
+  if (!front) throw new Error("canvas not found");
+  const rect = front.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas 2d unavailable");
+  const css = getComputedStyle(document.documentElement);
+  ctx.fillStyle = css.getPropertyValue("--color-canvas").trim() || "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (back)
+    ctx.drawImage(await rasterise(back, scale), 0, 0, canvas.width, canvas.height);
+  const gl = document.querySelector<HTMLCanvasElement>("canvas.wire-gl");
+  if (gl) ctx.drawImage(gl, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(await rasterise(front, scale), 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+export async function exportPanelPng(projectName: string): Promise<void> {
+  const canvas = await compositePanel(2);
   const blob: Blob = await new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG encode failed"))), "image/png"),
   );
   download(blob, `${safeName(projectName)}.png`);
 }
 
-export async function exportPanelPdf(svg: SVGSVGElement, projectName: string): Promise<void> {
-  const canvas = await rasterise(svg, 2);
+export async function exportPanelPdf(projectName: string): Promise<void> {
+  const canvas = await compositePanel(2);
   const jpegBlob: Blob = await new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("JPEG encode failed"))), "image/jpeg", 0.92),
   );

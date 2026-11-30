@@ -237,6 +237,19 @@ export function parseAndValidate(text: string): ParseResult {
           )
             errors.push(`${at}: bends[${j}] must be finite x/y numbers`);
     }
+    if (
+      w?.thickness !== undefined &&
+      (typeof w.thickness !== "number" ||
+        !Number.isFinite(w.thickness) ||
+        w.thickness < 1 ||
+        w.thickness > 4)
+    )
+      errors.push(`${at}: thickness must be a number from 1 to 4`);
+    if (
+      w?.wtype !== undefined &&
+      !["power", "control", "signal", "data"].includes(String(w.wtype))
+    )
+      errors.push(`${at}: wtype must be power, control, signal or data`);
   }
   const program = validateProgram(d.program, errors);
   if (errors.length) return { ok: false, errors };

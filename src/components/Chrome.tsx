@@ -3,7 +3,9 @@ import {
   useDispatchApp,
   useApp,
 } from "../state/store";
-import { CATEGORIES, LIBRARY, matches, TYPE_META } from "../data/library";
+import { CATEGORIES, LIBRARY, matches, termsOf, TYPE_META } from "../data/library";
+import { polylineLength, terminalPos } from "../canvas/routing";
+import type { Wire } from "../state/store";
 import { DeviceArt } from "../art/Pictorial";
 import { parseAndValidate, serialize } from "../state/psim";
 import { exportPanelPdf, exportPanelPng } from "../canvas/export";
@@ -13,6 +15,43 @@ import { simulate } from "../solver/solver";
 const fmtV = (v: number) => `${v.toFixed(2)} V`;
 const fmtI = (i: number) =>
   Math.abs(i) < 1 ? `${(i * 1000).toFixed(1)} mA` : `${i.toFixed(3)} A`;
+
+/** organised wire-colour system (spec S2): meaning baked into each swatch */
+const WIRE_COLORS: {
+  v: string | null;
+  label: string;
+  title: string;
+  cls: string;
+}[] = [
+  { v: null, label: "Default", title: "Default (dark)", cls: "auto" },
+  { v: "#d64545", label: "Red", title: "Red — +24 V supply", cls: "c-red" },
+  { v: "#2d3339", label: "Black", title: "Black — GND / 0 V", cls: "c-black" },
+  {
+    v: "#2b6cb0",
+    label: "Blue",
+    title: "Blue — control signals",
+    cls: "c-blue",
+  },
+  {
+    v: "#2f9e5f",
+    label: "Green",
+    title: "Green — sensor signals",
+    cls: "c-green",
+  },
+  {
+    v: "#e8c547",
+    label: "Yellow",
+    title: "Yellow — data / comms",
+    cls: "c-yellow",
+  },
+  {
+    v: "#e07b39",
+    label: "Orange",
+    title: "Orange — extra control",
+    cls: "c-orange",
+  },
+  { v: "#8b93a1", label: "Gray", title: "Gray — general wiring", cls: "c-gray" },
+];
 
 export function TitleBar() {
   const s = useApp();
@@ -110,9 +149,7 @@ export function Toolbar() {
         className="tbtn"
         title="Export panel as PNG image"
         onClick={() => {
-          const svg = document.querySelector<SVGSVGElement>("svg.canvas");
-          if (!svg) return;
-          exportPanelPng(svg, s.projectName)
+          exportPanelPng(s.projectName)
             .then(() => dispatch({ t: "notice", text: "Exported PNG" }))
             .catch(() => dispatch({ t: "notice", text: "PNG export failed" }));
         }}
@@ -123,9 +160,7 @@ export function Toolbar() {
         className="tbtn"
         title="Export panel as PDF document"
         onClick={() => {
-          const svg = document.querySelector<SVGSVGElement>("svg.canvas");
-          if (!svg) return;
-          exportPanelPdf(svg, s.projectName)
+          exportPanelPdf(s.projectName)
             .then(() => dispatch({ t: "notice", text: "Exported PDF" }))
             .catch(() => dispatch({ t: "notice", text: "PDF export failed" }));
         }}
@@ -311,6 +346,16 @@ export function PropertiesPanel() {
     tripped: s.tripped,
   });
   const live = sel && s.running ? sim.readings[sel.id] : undefined;
+
+  const endLabel = (e: { dev: string; term: number }) => {
+    const d = s.devices.find((x) => x.id === e.dev);
+    const lbl = d
+      ? (termsOf(d.type)[e.term] ?? String(e.term + 1))
+      : String(e.term + 1);
+    return `${d?.name ?? e.dev}:${lbl}`;
+  };
+  const colorName = (v?: string) =>
+    WIRE_COLORS.find((c) => c.v === (v ?? null))?.label ?? "Default";
 
   return (
     <aside className="panel right" aria-label="Properties">
@@ -724,26 +769,18 @@ export function PropertiesPanel() {
             <div className="field">
               <span className="ro">wire</span>
               <div className="ro">
-                {wireSel.a.dev}:{wireSel.a.term === 0 ? "1" : "2"} →{" "}
-                {wireSel.b.dev}:{wireSel.b.term === 0 ? "1" : "2"}
+                {endLabel(wireSel.a)} → {endLabel(wireSel.b)}
               </div>
             </div>
             <div className="field">
               <span className="ro">Color</span>
               <div className="swatches" role="group" aria-label="Wire color">
-                {[
-                  { v: null, label: "Default", cls: "auto" },
-                  { v: "#d64545", label: "Red", cls: "c-red" },
-                  { v: "#2b6cb0", label: "Blue", cls: "c-blue" },
-                  { v: "#2f9e5f", label: "Green", cls: "c-green" },
-                  { v: "#e8a33d", label: "Amber", cls: "c-amber" },
-                  { v: "#2d3339", label: "Black", cls: "c-black" },
-                ].map((c) => (
+                {WIRE_COLORS.map((c) => (
                   <button
                     key={c.label}
                     className={`swatch ${c.cls} ${(wireSel.color ?? null) === c.v ? "on" : ""}`}
-                    title={c.label}
-                    aria-label={`Wire color ${c.label}`}
+                    title={c.title}
+                    aria-label={`Wire color ${c.title}`}
                     onClick={() =>
                       dispatch({ t: "wireColor", id: wireSel.id, color: c.v })
                     }
@@ -751,10 +788,113 @@ export function PropertiesPanel() {
                 ))}
               </div>
             </div>
-            <p className="hint-text">Press Delete to remove this wire.</p>
+            <div className="field">
+              <span className="ro">Thickness</span>
+              <div className="seg" role="group" aria-label="Wire thickness">
+                {[1, 2, 3, 4].map((n) => (
+                  <button
+                    key={n}
+                    className={(wireSel.thickness ?? 2) === n ? "on" : ""}
+                    title={`${n} px`}
+                    onClick={() =>
+                      dispatch({ t: "wireStyle", id: wireSel.id, thickness: n })
+                    }
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="wtype">Type</label>
+              <select
+                id="wtype"
+                value={wireSel.wtype ?? ""}
+                onChange={(e) =>
+                  dispatch({
+                    t: "wireStyle",
+                    id: wireSel.id,
+                    wtype: (e.target.value || null) as Wire["wtype"] | null,
+                  })
+                }
+              >
+                <option value="">Default</option>
+                <option value="power">Power</option>
+                <option value="control">Control</option>
+                <option value="signal">Signal</option>
+                <option value="data">Data</option>
+              </select>
+            </div>
+            <div className="field">
+              <span className="ro">Routing</span>
+              <div className="seg" role="group" aria-label="Wire routing">
+                <button
+                  title="Re-route around components, minimising crossings"
+                  onClick={() => dispatch({ t: "wireReRoute", id: wireSel.id })}
+                >
+                  Auto
+                </button>
+                <button
+                  title="Force a straight line"
+                  onClick={() =>
+                    dispatch({ t: "wireBends", id: wireSel.id, bends: [] })
+                  }
+                >
+                  Straight
+                </button>
+              </div>
+            </div>
+            <div className="field">
+              <span className="ro">Info</span>
+              <div className="ro">
+                {colorName(wireSel.color)} · {wireSel.thickness ?? 2} px ·{" "}
+                {(wireSel.bends ?? []).length} bend(s) ·{" "}
+                {Math.round(
+                  polylineLength(
+                    (() => {
+                      const da = s.devices.find((d) => d.id === wireSel.a.dev);
+                      const db = s.devices.find((d) => d.id === wireSel.b.dev);
+                      if (!da || !db) return [];
+                      return [
+                        terminalPos(da, wireSel.a.term),
+                        ...(wireSel.bends ?? []),
+                        terminalPos(db, wireSel.b.term),
+                      ];
+                    })(),
+                  ),
+                )}{" "}
+                px
+              </div>
+            </div>
+            <div className="field">
+              <span className="ro">Actions</span>
+              <div className="seg" role="group" aria-label="Wire actions">
+                <button
+                  title="Copy this wire's style (Ctrl+C)"
+                  onClick={() => dispatch({ t: "wireCopy", id: wireSel.id })}
+                >
+                  Copy
+                </button>
+                <button
+                  title="Paste style onto this wire (Ctrl+V)"
+                  disabled={!s.wireClipboard}
+                  onClick={() => dispatch({ t: "wirePaste", id: wireSel.id })}
+                >
+                  Paste
+                </button>
+                <button
+                  className="danger"
+                  title="Delete this wire (Delete key)"
+                  onClick={() => dispatch({ t: "deleteSel" })}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
             <p className="hint-text">
               Click the canvas while wiring to add a bend · drag a bend handle
-              to move it · double-click a bend to remove it.
+              to move it · double-click a bend to remove it · right-click
+              cancels.
             </p>
           </>
         )}

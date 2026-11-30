@@ -8,6 +8,8 @@ import {
 } from "react";
 import { emptyIO, type PlcIO, type Program } from "../solver/ladder";
 import { scanPlc, simulate } from "../solver/solver";
+import { deviceRect, routeWire, terminalPos } from "../canvas/routing";
+import { compatWarning } from "./compat";
 
 export type ToolMode = "select" | "wire" | "place";
 export type DeviceType =
@@ -94,6 +96,10 @@ export interface Wire {
   color?: string;
   /** user-placed bend points in canvas coords; absent = straight wire */
   bends?: { x: number; y: number }[];
+  /** stroke thickness in px (1–4); absent = default 2 */
+  thickness?: number;
+  /** semantic wire type — drives the organised colour system */
+  wtype?: "power" | "control" | "signal" | "data";
 }
 
 export type Selection = { kind: "d" | "w"; id: string } | null;
@@ -114,6 +120,11 @@ export interface State {
   placeType: DeviceType | null;
   selection: Selection;
   wireFrom: { dev: string; term: number; bends?: { x: number; y: number }[] } | null;
+  wireClipboard?: {
+    color?: string;
+    thickness?: number;
+    wtype?: Wire["wtype"];
+  };
   running: boolean;
   pressed: string[];
   notice: string | null;
@@ -140,6 +151,10 @@ export type Action =
   | { t: "wireColor"; id: string; color: string | null }
   | { t: "wireBend"; x: number; y: number }
   | { t: "wireBends"; id: string; bends: { x: number; y: number }[] }
+  | { t: "wireStyle"; id: string; thickness?: number; wtype?: Wire["wtype"] | null }
+  | { t: "wireCopy"; id: string }
+  | { t: "wirePaste"; id: string }
+  | { t: "wireReRoute"; id: string }
   | { t: "deleteSel" }
   | { t: "run" }
   | { t: "stop" }
@@ -542,13 +557,39 @@ function base(state: State, a: Action): State {
             w.a.term === a.term),
       );
       if (dup) return { ...state, wireFrom: null };
+      const da = state.devices.find((d) => d.id === first.dev);
+      const db = state.devices.find((d) => d.id === a.dev);
+      let bends = first.bends ?? [];
+      let warn: string | null = null;
+      if (da && db) {
+        const pa = terminalPos(da, first.term);
+        const pb = terminalPos(db, a.term);
+        const obstacles = state.devices.map(deviceRect);
+        const others = state.wires
+          .map((o) => wirePts(state, o))
+          .filter((p): p is { x: number; y: number }[] => p !== null);
+        // manual bends win; otherwise the smart router picks an obstacle-free path
+        bends = first.bends?.length
+          ? first.bends
+          : routeWire(pa, pb, obstacles, others);
+        warn = compatWarning(
+          state.devices.map((d) => ({ id: d.id, type: d.type })),
+          { dev: first.dev, term: first.term },
+          { dev: a.dev, term: a.term },
+        );
+      }
       const wire: Wire = {
         id: uid("w"),
-        a: first,
+        a: { dev: first.dev, term: first.term },
         b: { dev: a.dev, term: a.term },
-        ...(first.bends?.length ? { bends: first.bends } : {}),
+        ...(bends.length ? { bends } : {}),
       };
-      return { ...state, wires: [...state.wires, wire], wireFrom: null };
+      return {
+        ...state,
+        wires: [...state.wires, wire],
+        wireFrom: null,
+        notice: warn,
+      };
     }
     case "wireCancel":
       return { ...state, wireFrom: null };
@@ -572,9 +613,75 @@ function base(state: State, a: Action): State {
       return {
         ...state,
         wires: state.wires.map((w) =>
-          w.id === a.id ? { ...w, bends: a.bends } : w,
+          w.id === a.id
+            ? { ...w, bends: a.bends.length ? a.bends : undefined }
+            : w,
         ),
       };
+    case "wireStyle":
+      return {
+        ...state,
+        wires: state.wires.map((w) =>
+          w.id === a.id
+            ? {
+                ...w,
+                thickness: a.thickness ?? w.thickness,
+                wtype:
+                  a.wtype === null ? undefined : (a.wtype ?? w.wtype),
+              }
+            : w,
+        ),
+      };
+    case "wireCopy": {
+      const src = state.wires.find((w) => w.id === a.id);
+      if (!src) return state;
+      return {
+        ...state,
+        wireClipboard: {
+          color: src.color,
+          thickness: src.thickness,
+          wtype: src.wtype,
+        },
+      };
+    }
+    case "wirePaste": {
+      const src = state.wireClipboard;
+      if (!src || !state.wires.some((w) => w.id === a.id)) return state;
+      return {
+        ...state,
+        wires: state.wires.map((w) =>
+          w.id === a.id
+            ? {
+                ...w,
+                color: src.color,
+                thickness: src.thickness ?? w.thickness,
+                wtype: src.wtype ?? w.wtype,
+              }
+            : w,
+        ),
+      };
+    }
+    case "wireReRoute": {
+      const w = state.wires.find((w) => w.id === a.id);
+      if (!w) return state;
+      const pts = wirePts(state, w);
+      if (!pts) return state;
+      const [pa, pb] = [pts[0], pts[pts.length - 1]];
+      const obstacles = state.devices.map(deviceRect);
+      const others = state.wires
+        .filter((o) => o.id !== w.id)
+        .map((o) => wirePts(state, o))
+        .filter((p): p is { x: number; y: number }[] => p !== null);
+      const bends = routeWire(pa, pb, obstacles, others);
+      return {
+        ...state,
+        wires: state.wires.map((x) =>
+          x.id === a.id
+            ? { ...x, bends: bends.length ? bends : undefined }
+            : x,
+        ),
+      };
+    }
     case "deleteSel": {
       if (!state.selection) return state;
       if (state.selection.kind === "d") {
@@ -835,6 +942,18 @@ function base(state: State, a: Action): State {
     default:
       return state;
   }
+}
+
+/** polyline of a wire in canvas coords (endpoints + bends); null if a device is gone */
+function wirePts(state: State, w: Wire): { x: number; y: number }[] | null {
+  const da = state.devices.find((d) => d.id === w.a.dev);
+  const db = state.devices.find((d) => d.id === w.b.dev);
+  if (!da || !db) return null;
+  return [
+    terminalPos(da, w.a.term),
+    ...(w.bends ?? []),
+    terminalPos(db, w.b.term),
+  ];
 }
 
 export function reducer(state: State, a: Action): State {

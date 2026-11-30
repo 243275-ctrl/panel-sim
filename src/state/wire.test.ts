@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Action, State, Wire } from "./store";
 import { initial, reducer } from "./store";
+import type { Device } from "./store";
+import { deviceRect, pathHitsRect, terminalPos } from "../canvas/routing";
 import { parseAndValidate, serialize } from "./psim";
 
 const run = (actions: Action[], base: State = initial): State =>
@@ -173,5 +175,139 @@ describe("wire bends (manual)", () => {
     const res = parseAndValidate(serialize([D1], [bad], "T"));
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.errors.join(" ")).toContain("bends[0]");
+  });
+});
+
+describe("wire style (thickness / type)", () => {
+  const wired = () =>
+    run([
+      { t: "wireClick", dev: "A1", term: 0 },
+      { t: "wireClick", dev: "K1", term: 1 },
+    ]);
+
+  it("sets thickness and wtype, undo restores", () => {
+    let s = wired();
+    const before = s.past.length;
+    s = reducer(s, {
+      t: "wireStyle",
+      id: s.wires[0].id,
+      thickness: 3,
+      wtype: "power",
+    });
+    expect(s.wires[0].thickness).toBe(3);
+    expect(s.wires[0].wtype).toBe("power");
+    expect(s.past.length).toBe(before + 1);
+    s = reducer(s, { t: "undo" });
+    expect(s.wires[0].thickness).toBeUndefined();
+    s = reducer(s, {
+      t: "wireStyle",
+      id: s.wires[0].id,
+      wtype: null,
+    });
+    expect(s.wires[0].wtype).toBeUndefined();
+  });
+
+  it("copy / paste moves a full style between wires", () => {
+    let s = wired();
+    s = reducer(s, { t: "wireColor", id: s.wires[0].id, color: "#d64545" });
+    s = reducer(s, {
+      t: "wireStyle",
+      id: s.wires[0].id,
+      thickness: 4,
+      wtype: "control",
+    });
+    s = reducer(s, { t: "wireCopy", id: s.wires[0].id });
+    expect(s.wireClipboard?.color).toBe("#d64545");
+    // second wire
+    s = reducer(s, { t: "wireClick", dev: "A1", term: 1 });
+    s = reducer(s, { t: "wireClick", dev: "K1", term: 0 });
+    const other = s.wires[1];
+    s = reducer(s, { t: "wirePaste", id: other.id });
+    expect(s.wires[1].color).toBe("#d64545");
+    expect(s.wires[1].thickness).toBe(4);
+    expect(s.wires[1].wtype).toBe("control");
+  });
+});
+
+describe("smart routing + compatibility on create", () => {
+  const dev = (
+    id: string,
+    type: "relay" | "lamp" | "source" | "ac-source" | "contactor",
+    x: number,
+    y: number,
+  ) => ({ id, type, name: id, x, y, params: {} });
+  const withDevs = (devices: Device[]) => ({ ...initial, devices });
+
+  it("auto-bends around a component standing between the terminals", () => {
+    const base = withDevs([
+      dev("A1", "relay", 0, 0),
+      dev("X1", "lamp", 100, 0),
+      dev("K1", "contactor", 200, 0),
+    ]);
+    const s = run(
+      [
+        { t: "wireClick", dev: "A1", term: 1 },
+        { t: "wireClick", dev: "K1", term: 0 },
+      ],
+      base,
+    );
+    expect(s.wires).toHaveLength(1);
+    const bends = s.wires[0].bends ?? [];
+    expect(bends.length).toBeGreaterThan(0);
+    // path must not cross the lamp body
+    const pts = [
+      terminalPos(base.devices[0], 1),
+      ...bends,
+      terminalPos(base.devices[2], 0),
+    ];
+    expect(pathHitsRect(pts, deviceRect(base.devices[1]))).toBe(false);
+  });
+
+  it("warns (but allows) two live supply outputs", () => {
+    const base = withDevs([
+      dev("V1", "source", 0, 0),
+      dev("V2", "source", 200, 0),
+    ]);
+    const s = run(
+      [
+        { t: "wireClick", dev: "V1", term: 0 },
+        { t: "wireClick", dev: "V2", term: 0 },
+      ],
+      base,
+    );
+    expect(s.wires).toHaveLength(1); // allowed
+    expect(s.notice).toMatch(/live supply outputs/i);
+  });
+
+  it("warns when AC and DC domains mix", () => {
+    const base = withDevs([
+      dev("V1", "source", 0, 0),
+      dev("U1", "ac-source", 200, 0),
+    ]);
+    const s = run(
+      [
+        { t: "wireClick", dev: "V1", term: 0 },
+        { t: "wireClick", dev: "U1", term: 0 },
+      ],
+      base,
+    );
+    expect(s.wires).toHaveLength(1);
+    expect(s.notice).toMatch(/AC and DC/i);
+  });
+
+  it("stays silent for a normal live-to-load connection", () => {
+    const base = withDevs([
+      dev("V1", "source", 0, 0),
+      dev("K1", "relay", 200, 0),
+    ]);
+    const s = run(
+      [
+        { t: "wireClick", dev: "V1", term: 0 },
+        { t: "wireClick", dev: "K1", term: 0 },
+      ],
+      base,
+    );
+    expect(s.wires).toHaveLength(1);
+    expect(s.notice).toBeNull();
   });
 });
