@@ -1,0 +1,150 @@
+# Master Component Library — pre-work: inspection, inventory, architecture
+
+Date: 2026-11-24 · Status: **PRE-WORK COMPLETE · Q1–Q3 ANSWERED · P0 DELIVERED**
+(Q1 engines-first · Q2 Arduino runtime = later milestone · Q3 first wave = basics §1+§4+§2+§3)
+Source: user "MASTER PROMPT – Complete Tinkercad Circuits Component Library" (17 sections).
+Rules from §16: inspect first · no duplicates · unified component system · separate 3-D
+from electrical logic · keep wiring v2 · never break existing simulation/tests.
+
+---
+
+## 1. What exists today (inspection results)
+
+| Area | State | Where |
+|---|---|---|
+| Catalog | **65 device types**, 12 categories (Power, Controls, Indicators, Switching, Protection, Passives, Motors, Drives, Instruments, Sensors, Automation, Connection) | `data/library.ts` `LIBRARY` + `CATEGORIES` |
+| Device model | `{id, type, name, x, y, rot?, flip?, params: Record<string, number>}` — numeric params only | `state/store.tsx` |
+| Terminals | `terms: string[]` per type (index = terminal id), `kinds[]` (pwr+/gnd/sig) for auto-colour, `termCount()` drives `.psim` validation (no hard cap — scales to breadboard matrices) | `library.ts`, `psim.ts` |
+| Art | SVG pictorial system, **63-contract test**, icons | `art/Pictorial.tsx`, `art/art.test.tsx` |
+| Solver | **MNA nodal DC** (R stamps, V sources, VFD/PLC rows) + **ladder** (PLC scan) + settling loop + fault detection; per-device `readings`; visual states `lit/live/spin/energized/switches` | `solver/mna.ts`, `solver.ts`, `ladder.ts` |
+| What sim handles | lamp, resistor, potentiometer, thermistor, buzzer, beacon, meters, motors(visual), contactor/relay/PLC, sources, breakers… (`sim:true` flag) | `mna.ts` cases |
+| What sim does NOT | no transient (C/L dynamics), no nonlinear iteration (diode/BJT/op-amp), no digital/boolean engine, no sensor inputs, no MCU runtime, no instrument waveform modes | — |
+| Wiring | **v2 shipped**: GL tubes, smart routing, smart preview, auto-colour, bends clipboard (86/86) | `canvas/WireGL.tsx`, `routing.ts` |
+| UI | click library → click canvas to place; search (EN only); single selection; R rotate; zoom/pan; wire Ctrl+C/V; device copy **absent**; multi-select **absent**; props panel = hardcoded `if type==` fields | `Chrome.tsx` |
+| Persistence | `.psim` strict validation (endpoints, termCount, params numbers, bends ≤64) — all new fields must stay additive/optional | `psim.ts` |
+
+**Existing pieces that overlap the master prompt (do NOT recreate):**
+resistor, capacitor, inductor, potentiometer, thermistor (§1 partial — all `sim:true`);
+pushbutton NO/NC, selector, keyswitch,2-way (§2 partial); pilot lamps, buzzer, beacon (§3 partial);
+battery, DC/AC sources (§4 partial); multimeter, voltmeter, ammeter (§7 partial);
+relay coil (§9 partial); DC motor (§3/§9, art exists, `sim:false`); terminal block/connector (§10 partial).
+
+---
+
+## 2. Gap matrix vs the master prompt (§1–§11)
+
+| § | Requested | Exists | New to build |
+|---|---|---|---|
+|1 General | R, C, polarized C, diode, zener, inductor | R, C, L ✓ | **polarized cap, diode, zener (+ nonlinear sim models)** —3 |
+|2 Input | pushbutton, pot +17 sensors/switches | button, pot ✓ | slide switch, LDR, photodiode, ambient, flex, force, IR, ultrasonic, PIR, tilt×2, TMP36, gas, keypad4×4, DIP×3 — **17** + *live interaction while running* |
+|3 Output | LED, RGB, bulb, NeoPixel family(6+), motors/servos(5), IR remote,7-seg, LCD16×2 | lamp art ✓, buzzer ✓, motor-dc art ✓ | **~16** + *animated behaviour* (light, rotation, angle, screen content) |
+|4 Power |9V/1.5V/coin/AA/AAA/potato/lemon | battery ✓ (2-terminal DC) | **7** + per-source voltage/cells params |
+|5 Breadboards | full/small/mini with real hole nets | — | **3** + *hole-matrix connectivity engine* (terms = holes, e.g. `A1…J60`, `termCount` already scales) |
+|6 Microcontrollers | Uno R3, ATtiny, micro:bit, breakout + Arduino C++ runtime | code **export** only (M5) | **4** + pin I/O model + **runtime decision (Q2)** |
+|7 Instruments | bench PSU, function generator, oscilloscope (+ multimeter realism) | multimeter/panel meters ✓ (readings exist) | **3** + waveform buffer, source models, measurement modes |
+|8 ICs |555, dual555,741, quad/dual comparator, optocoupler | — | **6** + analog behavioral models |
+|9 Power control | BJT×2, MOSFET small×2, power MOSFET×2, relay SPDT/DPDT,7805, LD1117, H-bridge, motor controller | relay ✓ (generic) | **11** + switching/regulation models |
+|10 Connectors |8-pin header, USB-A, pin headers, jumpers | terminal block/plug ✓ | **4** (pass-through nets) |
+|11 Logic |15 items (gates, Schmitt, FFs, latch, counter, adder, shift reg, Johnson, decoder) | — | **15** + *digital engine + truth-table test UI* |
+|12 Library UI | bilingual search,3-D thumbnails, drag-drop, multi-select, device copy | search/rotate/zoom/copy-wire ✓ | AR names, thumbnail renderer, HTML5 drag-drop (keep click-place), multi-select, device duplicate |
+|13 Properties | schema-driven per-type panels (name/value/unit/bands, LED color/Vf, motor V/RPM/dir, PSU limit, Arduino editor) | one hardcoded field per type | **schema-driven panel engine** (field kinds: number+unit, enum, bool, action) |
+|143-D | realistic models, materials, labels, pins, zoom-to-detail, proportional sizes | SVG pictorial only | **GL device layer** (§3 below) — non-negotiable per §14/§17 |
+|15 Simulation | every part electrically modelled | MNA DC + ladder | **engines E1–E7** (§4 below) |
+
+**Totals: ≈86 new component types +7 engines + UI/props/3-D systems.**
+
+---
+
+## 3. Unified component system (§16: one registry,3-D ≠ electrical)
+
+Single definition per type, assembled from independent slices — adding a future
+component = one def file entry + one mesh factory + one sim descriptor, nothing else:
+
+```
+ComponentDef (keyed by DeviceType)
+├── data      library.ts LibItem {label, meta, category, prefix, terms, kinds}
+├── i18n      { en: {label, meta}, ar: {label, meta} }        // §12 bilingual search
+├── params    ParamSchema[]  // {key, label, unit?, min, max, step, def} + enums/bools
+├── props     which fields the §13 panel shows (driven by params schema)
+├── art       existing SVG fn (art63 contract untouched — stays green)
+├── model3d   mesh-factory (procedural Three.js: real form-factor, materials,
+│              canvas-texture labels/pin numbers — NOT placeholder boxes)
+└── sim       SimModel descriptor (see §4) — imported by solver only
+```
+
+**File layout (new):**
+- `src/defs/<family>.ts` — component defs (passives, input, output, power, breadboard, mcu, instruments, ics, powerctrl, connectors, logic) + `src/defs/index.ts` registry
+- `src/art3d/factories.ts` + `src/art3d/thumbs.ts` — mesh factories + offscreen thumbnails (same factories → sidebar3-D previews)
+- `src/sim/models.ts` — electrical descriptors consumed by `solver/`
+- `src/i18n/components.ts` — ar/en names for search
+- existing files keep their contracts: `library.ts` (index/categories), `store.tsx` (DeviceType union grows), `psim.ts`, wiring v2 files **untouched**
+
+**Rules:** `art3d` never imports `sim`; `sim` never imports `art3d`; both keyed by
+type only. `params` stays `Record<string,number>` (psim-safe) — string-ish state
+(colour choice, LCD text) goes to a new optional additive `Device.state?: Record<string,string>`
+validated leniently in psim (legacy files unchanged).
+
+**Canvas layering (extends the shipped v2 pattern):**
+back SVG (grid+board) → **StageGL** (wires + device meshes, one renderer/canvas,
+devices z-above wires; replaces `WireGL` internals, same props contract) → front SVG
+(terminals, hit targets, labels, selection, ghost — all interaction stays SVG).
+Export composite already draws the GL layer ⇒ devices appear in PNG/PDF automatically.
+Zoom-to-detail: existing `view.k` sync, allow k→8 with device LODs (labels appear >k2).
+
+---
+
+## 4. Simulation engine roadmap (§15)
+
+| Engine | Scope | Powers |
+|---|---|---|
+| **E1 transient + nonlinear** | time-step companion models for C/L; Newton iteration for diode/zener; behavioral R-on/off | §1 capacitors/diodes, oscillator timing |
+| **E2 digital** | boolean/event engine: gates, FFs, counters, latches; bridge to MNA (logic-high = voltage source) | §11 truth tables, §37-seg/LCD decoders |
+| **E3 live inputs** | while running: selected sensor shows a control (slider/toggle/target-distance) mutating `params`/`state` | §2 interactive sensors |
+| **E4 instruments** | waveform ring-buffer for scope; function-generator source model (f, wave, amplitude); bench PSU as configurable source; multimeter modes | §7 real measurements |
+| **E5 breadboard nets** | hole-matrix internal connectivity (rows/rails as implicit nets) feeding the existing net builder | §5 real breadboarding |
+| **E6 actuator/display states** | motor speed/dir, servo angle, vibration, LED/PWM brightness, NeoPixel colour arrays, LCD/7-seg content (driven by E2/E7 pin values) | §3 animated behaviour |
+| **E7 MCU runtime** | Uno/ATtiny/micro:bit pin I/O + Arduino C++ execution — **scope decision Q2** | §6 |
+
+---
+
+## 5. Delivery phases (draft — final order pending Q1/Q3)
+
+- **P0 Registry & schema — DELIVERED** — `src/defs/{types,fields,index}.ts` registry (`defFor`/`arNameOf`/`hasSpecialPanel`), `src/i18n/components.ts` (65 Arabic names), bilingual `matches()`, schema-driven §13 panel (number/select/slider/hint) replacing hardcoded conditionals, +4 registry tests → **90/90**; live-verified (Arabic search, Voltage field, zero page errors).
+- **P13-D stage** — StageGL, factory toolkit (box-extrude/lathe/pin/label-texture utilities),
+  convert6 flagship devices (button, resistor, lamp, DC source, contactor, terminal block),
+  thumbnails, zoom-to-detail. Proof that §14 is achievable before mass conversion.
+- **P2 Engines E1+E3 + §1 General + §4 Power** — first *complete* new parts per §17 checklist.
+- **P3 §2 Input (E3)** — interactive sensors.
+- **P4 §3 Output (E6)** — animated outputs.
+- **P5 §5 Breadboards (E5)**.
+- **P6 §10 Connectors + §11 Logic (E2)** — truth-table test panel.
+- **P7 §8 ICs + §9 Power control (E1 nonlinear)**.
+- **P8 §7 Instruments (E4)**.
+- **P9 §6 Microcontrollers (E7)** — pending Q2.
+
+Phase exit (every time): `tsc` clean · all tests green (grow, never break) ·
+wiring v2 + art63 + psim untouched contracts green · headless visual proof ·
+Pages redeploy · build-log entry · Arabic phase report.
+
+**§17 completion checklist per component:**3-D model ✓ · real terminals ✓ ·
+editable props ✓ · electrical behaviour ✓ · works with the rest ✓.
+
+---
+
+## 6. Scope answers (ask_user)
+
+1. **Phase order → engines-first** (confirmed): P0 registry → P13-D stage →
+   engines + category waves per §5, section order used inside waves.
+2. **Arduino C++ runtime → later milestone**: P9 delivers the board (pins,
+   pin I/O model, C++ editor + export as today); execution is a separate
+   follow-up milestone (Q2 answer).
+3. **First wave → basics**: §1 General + §4 Power + §2 Input + §3 Output
+   (complete per §17 checklist) before breadboards/logic/ICs/instruments.
+
+## 6b. Open questions
+
+None remaining — see §6.
+
+1. Phase order: engine-first (recommended) vs strict §1→§11 order.
+2. Arduino C++ runtime: later milestone (recommended) vs inside this programme.
+3. First delivery wave after P0/P1: basics that make circuits run (recommended) vs your literal section order.

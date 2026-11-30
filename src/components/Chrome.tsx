@@ -4,6 +4,7 @@ import {
   useApp,
 } from "../state/store";
 import { CATEGORIES, LIBRARY, matches, termsOf, TYPE_META } from "../data/library";
+import { defFor } from "../defs";
 import { polylineLength, terminalPos } from "../canvas/routing";
 import type { Wire } from "../state/store";
 import { DeviceArt } from "../art/Pictorial";
@@ -439,74 +440,70 @@ export function PropertiesPanel() {
                 ⇄ Mirror
               </button>
             </div>
-            {sel.type === "source" && (
-              <div className="field">
-                <label htmlFor="pv">Voltage (V)</label>
-                <input
-                  id="pv"
-                  type="number"
-                  min={1}
-                  max={1000}
-                  value={sel.params.v ?? 24}
-                  onChange={(e) =>
-                    dispatch({
-                      t: "param",
-                      id: sel.id,
-                      key: "v",
-                      value: Number(e.target.value),
-                    })
-                  }
-                />
-              </div>
-            )}
-            {(sel.type === "lamp" || sel.type === "resistor") && (
-              <div className="field">
-                <label htmlFor="pr">Resistance (Ω)</label>
-                <input
-                  id="pr"
-                  type="number"
-                  min={1}
-                  value={sel.params.r ?? 100}
-                  onChange={(e) =>
-                    dispatch({
-                      t: "param",
-                      id: sel.id,
-                      key: "r",
-                      value: Number(e.target.value),
-                    })
-                  }
-                />
-              </div>
-            )}
-            {sel.type === "motor" && (
-              <div className="field">
-                <label htmlFor="pconn">Motor connection</label>
-                <select
-                  id="pconn"
-                  value={sel.params.connection ?? 12}
-                  onChange={(e) =>
-                    dispatch({
-                      t: "param",
-                      id: sel.id,
-                      key: "connection",
-                      value: Number(e.target.value),
-                    })
-                  }
-                >
-                  <option value={6}>6-lead</option>
-                  <option value={9}>9-lead</option>
-                  <option value={12}>12-lead</option>
-                </select>
-              </div>
-            )}
-            {sel.type === "button" && (
-              <p className="hint-text">
-                Hold this button with the pointer while the simulation runs to
-                close the contact.
-              </p>
-            )}
+            {/* schema-driven fields (§13) — specialised panels stay below */}
+            {defFor(sel.type)?.fields.map((f, i) => {
+              if (f.kind === "hint")
+                return (
+                  <p key={`h${i}`} className="hint-text">
+                    {f.text}
+                  </p>
+                );
+              const key = f.key;
+              const val = sel.params[key] ?? f.def;
+              const set = (value: number) =>
+                dispatch({ t: "param", id: sel.id, key, value });
+              if (f.kind === "select")
+                return (
+                  <div key={key} className="field">
+                    <label htmlFor={`pf-${key}`}>{f.label}</label>
+                    <select
+                      id={`pf-${key}`}
+                      value={val}
+                      onChange={(e) => set(Number(e.target.value))}
+                    >
+                      {f.options.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              if (f.kind === "slider")
+                return (
+                  <div key={key} className="field">
+                    <label htmlFor={`pf-${key}`}>{f.label}</label>
+                    <input
+                      id={`pf-${key}`}
+                      type="range"
+                      min={f.min}
+                      max={f.max}
+                      step={f.step ?? 1}
+                      value={val}
+                      onChange={(e) => set(Number(e.target.value))}
+                    />
+                    <span className="ro mono">
+                      {val}
+                      {f.unit ? ` ${f.unit}` : ""}
+                    </span>
+                  </div>
+                );
+              return (
+                <div key={key} className="field">
+                  <label htmlFor={`pf-${key}`}>{f.label}</label>
+                  <input
+                    id={`pf-${key}`}
+                    type="number"
+                    min={f.min}
+                    max={f.max}
+                    step={f.step}
+                    value={val}
+                    onChange={(e) => set(Number(e.target.value))}
+                  />
+                </div>
+              );
+            })}
 
-            {/* ---- VFD operator panel (drive programming) ---- */}
             {sel.type === "vfd" && (
               <>
                 <div className="field">

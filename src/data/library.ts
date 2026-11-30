@@ -2,6 +2,7 @@
 // Covers every public category of the reference product; all parts free.
 // `sim` marks what the solver understands today (grows with M2/M3/M4).
 import type { DeviceType } from "../state/store";
+import { AR } from "../i18n/components";
 
 /** terminal electrical kind — drives auto-colour (G4) and compat hints */
 export type TermKind = "pwr+" | "gnd" | "sig";
@@ -147,9 +148,12 @@ export function termCount(type: string): number {
 export function matches(item: LibItem, q: string): boolean {
   if (!q) return true;
   const s = q.toLowerCase();
+  const ar = AR[item.type];
   return (
     item.label.toLowerCase().includes(s) ||
     item.meta.toLowerCase().includes(s) ||
-    item.category.toLowerCase().includes(s)
+    item.category.toLowerCase().includes(s) ||
+    (ar?.label.toLowerCase().includes(s) ?? false) ||
+    (ar?.meta?.toLowerCase().includes(s) ?? false)
   );
 }
