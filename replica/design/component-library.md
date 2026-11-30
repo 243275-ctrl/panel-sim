@@ -1,6 +1,6 @@
 # Master Component Library — pre-work: inspection, inventory, architecture
 
-Date: 2026-11-24 · Status: **PRE-WORK COMPLETE · Q1–Q3 ANSWERED · P0 DELIVERED**
+Date: 2026-11-24 · Status: **Q1–Q3 ANSWERED · P0 DELIVERED · P1 (3-D stage) DELIVERED**
 (Q1 engines-first · Q2 Arduino runtime = later milestone · Q3 first wave = basics §1+§4+§2+§3)
 Source: user "MASTER PROMPT – Complete Tinkercad Circuits Component Library" (17 sections).
 Rules from §16: inspect first · no duplicates · unified component system · separate 3-D
@@ -110,9 +110,15 @@ Zoom-to-detail: existing `view.k` sync, allow k→8 with device LODs (labels app
 ## 5. Delivery phases (draft — final order pending Q1/Q3)
 
 - **P0 Registry & schema — DELIVERED** — `src/defs/{types,fields,index}.ts` registry (`defFor`/`arNameOf`/`hasSpecialPanel`), `src/i18n/components.ts` (65 Arabic names), bilingual `matches()`, schema-driven §13 panel (number/select/slider/hint) replacing hardcoded conditionals, +4 registry tests → **90/90**; live-verified (Arabic search, Voltage field, zero page errors).
-- **P13-D stage** — StageGL, factory toolkit (box-extrude/lathe/pin/label-texture utilities),
-  convert6 flagship devices (button, resistor, lamp, DC source, contactor, terminal block),
-  thumbnails, zoom-to-detail. Proof that §14 is achievable before mass conversion.
+- **P1 3-D stage — DELIVERED** — `src/art3d/{factories,devices,thumbs,index}.ts` factory
+  toolkit (rounded-box extrude, pin cylinders, stud/screw, canvas-texture labels) +6 flagship
+  models (resistor with value bands, tactile button with plunging cap, pilot light with
+  emissive lens, DC supply with polarity marks/vents/studs, contactor with face plate/screws/
+  status LED, terminal block); `DeviceGL` sibling WebGL canvas (z=9 above wires, JSON-keyed
+  rebuild, zoom clamp0.35–8), cached offscreen sidebar thumbnails (6/6), export compositor
+  includes device layer, front SVG keeps all interaction. Verified: **94/94**, headless
+  pixel probes (upright labels, silver metal, lit lens OFF (20,82,47) → ON (65,255,140)
+  while holding S1), PNG export contains devices, zero page errors.
 - **P2 Engines E1+E3 + §1 General + §4 Power** — first *complete* new parts per §17 checklist.
 - **P3 §2 Input (E3)** — interactive sensors.
 - **P4 §3 Output (E6)** — animated outputs.

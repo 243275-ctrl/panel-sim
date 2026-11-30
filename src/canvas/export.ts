@@ -169,6 +169,8 @@ async function compositePanel(scale: number): Promise<HTMLCanvasElement> {
     ctx.drawImage(await rasterise(back, scale), 0, 0, canvas.width, canvas.height);
   const gl = document.querySelector<HTMLCanvasElement>("canvas.wire-gl");
   if (gl) ctx.drawImage(gl, 0, 0, canvas.width, canvas.height);
+  const dgl = document.querySelector<HTMLCanvasElement>("canvas.device-gl");
+  if (dgl) ctx.drawImage(dgl, 0, 0, canvas.width, canvas.height);
   ctx.drawImage(await rasterise(front, scale), 0, 0, canvas.width, canvas.height);
   return canvas;
 }

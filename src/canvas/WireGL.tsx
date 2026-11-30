@@ -164,7 +164,7 @@ function rebuild(c: Core): void {
     i++;
   }
   if (c.preview && c.preview.length >= 2) {
-    buildWire(c, dedupe(c.preview), 1.4, ACCENT, false, false, 0.85, 10);
+    buildWire(c, dedupe(c.preview), 1.4, ACCENT, false, false, 0.85, 40); // above device layer
   }
 }
 

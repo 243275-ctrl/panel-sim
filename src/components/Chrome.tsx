@@ -5,6 +5,7 @@ import {
 } from "../state/store";
 import { CATEGORIES, LIBRARY, matches, termsOf, TYPE_META } from "../data/library";
 import { defFor } from "../defs";
+import { thumbOf } from "../art3d";
 import { polylineLength, terminalPos } from "../canvas/routing";
 import type { Wire } from "../state/store";
 import { DeviceArt } from "../art/Pictorial";
@@ -300,25 +301,32 @@ export function LibraryPanel() {
           return (
             <section key={cat}>
               <h3 className="cat-head">{cat}</h3>
-              {items.map((it) => (
-                <button
-                  key={it.type}
-                  className={`tile ${s.tool === "place" && s.placeType === it.type ? "on" : ""}`}
-                  onClick={() => dispatch({ t: "placeType", dt: it.type })}
-                >
-                  <span className="glyph" aria-hidden>
-                    <svg viewBox="-44 -46 88 92" width="32" height="34">
-                      <DeviceArt type={it.type} />
-                    </svg>
-                  </span>
-                  <span>
-                    {it.label}
-                    <span className="meta">
-                      {it.sim ? "simulated now" : it.meta}
+              {items.map((it) => {
+                const thumb = thumbOf(it.type);
+                return (
+                  <button
+                    key={it.type}
+                    className={`tile ${s.tool === "place" && s.placeType === it.type ? "on" : ""}`}
+                    onClick={() => dispatch({ t: "placeType", dt: it.type })}
+                  >
+                    <span className="glyph" aria-hidden>
+                      {thumb ? (
+                        <img src={thumb} width={32} height={34} alt="" />
+                      ) : (
+                        <svg viewBox="-44 -46 88 92" width="32" height="34">
+                          <DeviceArt type={it.type} />
+                        </svg>
+                      )}
                     </span>
-                  </span>
-                </button>
-              ))}
+                    <span>
+                      {it.label}
+                      <span className="meta">
+                        {it.sim ? "simulated now" : it.meta}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
             </section>
           );
         })}

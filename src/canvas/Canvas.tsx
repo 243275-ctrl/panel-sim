@@ -11,6 +11,8 @@ import { DeviceArt } from "../art/Pictorial";
 import { simulate } from "../solver/solver";
 import { deviceRect, routeWire, terminalPos, wirePath, type Pt } from "./routing";
 import { WireGL, type GlWire } from "./WireGL";
+import { DeviceGL, type GlDevice } from "./DeviceGL";
+import { hasModel3d } from "../art3d";
 
 const SNAP = 20;
 
@@ -132,7 +134,7 @@ export function Canvas() {
       const mx = e.clientX - r.left;
       const my = e.clientY - r.top;
       const v = viewRef.current;
-      const k = clamp(v.k * Math.exp(-e.deltaY * 0.0015), 0.35, 3);
+      const k = clamp(v.k * Math.exp(-e.deltaY * 0.0015), 0.35, 8); // zoom-to-detail (§14)
       const f = k / v.k;
       setView({ k, x: mx - (mx - v.x) * f, y: my - (my - v.y) * f });
     };
@@ -335,6 +337,19 @@ export function Canvas() {
     return [fromPos, ...routeWire(fromPos, pt, obstacles, others), pt];
   })();
 
+  const glDevices: GlDevice[] = s.devices.map((d) => ({
+    id: d.id,
+    type: d.type,
+    x: d.x,
+    y: d.y,
+    rot: d.rot,
+    flip: d.flip,
+    lit: sim.lit.has(d.id),
+    pressed: s.pressed.includes(d.id),
+    energized: sim.energized.has(d.id),
+    params: d.params,
+  }));
+
   return (
     <div className="canvas-wrap">
       {s.running && sim.faults.length > 0 && (
@@ -415,6 +430,7 @@ export function Canvas() {
 
       {/* wires: real WebGL tubes — interaction stays in the front SVG */}
       <WireGL wires={glWires} preview={glPreview} view={view} />
+      <DeviceGL devices={glDevices} view={view} />
 
       {/* front layer: every interaction, device, handle and annotation */}
       <svg
@@ -653,9 +669,14 @@ function DeviceG(props: {
           rx={8}
         />
       )}
-      <g transform={`rotate(${rot})${d.flip ? " scale(-1 1)" : ""}`}>
-        <DeviceArt type={d.type} lit={lit} readout={readout} io={io} />
-      </g>
+      {hasModel3d(d.type) ? (
+        //3-D model is rendered by DeviceGL under this layer — keep a hit area
+        <rect x={-46} y={-44} width={92} height={88} fill="transparent" />
+      ) : (
+        <g transform={`rotate(${rot})${d.flip ? " scale(-1 1)" : ""}`}>
+          <DeviceArt type={d.type} lit={lit} readout={readout} io={io} />
+        </g>
+      )}
       <text className="dev-label" y={44} textAnchor="middle">
         {deviceLabel(d, readings)}
       </text>

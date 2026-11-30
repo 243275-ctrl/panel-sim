@@ -324,14 +324,16 @@ body {
 }
 .canvas-back,
 .canvas-front,
-.wire-gl-host {
+.wire-gl-host,
+.device-gl-host {
   position: absolute;
   inset: 0;
 }
 .canvas-back {
   pointer-events: none;
 }
-.wire-gl {
+.wire-gl,
+.device-gl {
   display: block;
   width: 100%;
   height: 100%;
