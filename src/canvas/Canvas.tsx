@@ -346,6 +346,7 @@ export function Canvas() {
       )}
       {/* back layer: canvas colour + grid (visual only, no pointer events) */}
       <svg className="canvas canvas-back" aria-hidden="true">
+
         <defs>
           <pattern
             id="gridMinor"
@@ -391,6 +392,22 @@ export function Canvas() {
             height={12000}
             fill="url(#gridMajor)"
           />
+          {/* panel board backdrop (our own generic enclosure + DIN rails) */}
+          <g pointerEvents="none">
+            <rect x={60} y={80} width={840} height={340} rx={10} fill="#e9ebee" stroke="#b9c0c7" strokeWidth="3" />
+            <rect x={72} y={92} width={816} height={316} rx={6} fill="none" stroke="#f5f6f8" strokeWidth="2" />
+            {[240, 350].map((ry) => (
+              <g key={ry}>
+                <rect x={90} y={ry - 6} width={780} height={12} rx={2} fill="#c8ced4" stroke="#8a939c" strokeWidth="1.4" />
+                <line x1={94} y1={ry - 3} x2={866} y2={ry - 3} stroke="#eef0f2" strokeWidth="1.6" />
+                <ScrewDot x={100} y={ry} />
+                <ScrewDot x={860} y={ry} />
+              </g>
+            ))}
+            <text x={78} y={410} fontSize={11} fill="#8a939c" fontWeight="600">
+              DIN rail panel
+            </text>
+          </g>
         </g>
       </svg>
 
@@ -418,22 +435,6 @@ export function Canvas() {
             fill="transparent"
           />
 
-          {/* panel board backdrop (our own generic enclosure + DIN rails) */}
-          <g pointerEvents="none">
-            <rect x={60} y={80} width={840} height={340} rx={10} fill="#e9ebee" stroke="#b9c0c7" strokeWidth="3" />
-            <rect x={72} y={92} width={816} height={316} rx={6} fill="none" stroke="#f5f6f8" strokeWidth="2" />
-            {[240, 350].map((ry) => (
-              <g key={ry}>
-                <rect x={90} y={ry - 6} width={780} height={12} rx={2} fill="#c8ced4" stroke="#8a939c" strokeWidth="1.4" />
-                <line x1={94} y1={ry - 3} x2={866} y2={ry - 3} stroke="#eef0f2" strokeWidth="1.6" />
-                <ScrewDot x={100} y={ry} />
-                <ScrewDot x={860} y={ry} />
-              </g>
-            ))}
-            <text x={78} y={410} fontSize={11} fill="#8a939c" fontWeight="600">
-              DIN rail panel
-            </text>
-          </g>
 
           {/* wires */}
           {wireViews.map((v) => {

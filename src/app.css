@@ -341,19 +341,23 @@ body {
 .canvas.tool-wire {
   cursor: crosshair;
 }
+/* Base .wire = invisible hit-area paths over the GL tubes.
+   Deliberately NO stroke-width here: the SVG strokeWidth attribute (14)
+   must win so the hit strip stays fat, while `stroke` stays transparent. */
 .wire {
-  stroke: var(--color-text);
-  stroke-width: 2;
+  stroke: transparent;
   fill: none;
   pointer-events: none;
 }
 .wire.hot {
   stroke: var(--color-live);
+  stroke-width: 2.5;
   stroke-dasharray: 8 6;
   animation: flow 700ms linear infinite;
 }
 .wire.preview {
   stroke: var(--color-accent);
+  stroke-width: 2.5;
   stroke-dasharray: 4 4;
   opacity: 0.8;
 }
