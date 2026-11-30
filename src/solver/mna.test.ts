@@ -140,3 +140,114 @@ describe("M2 nodal analysis", () => {
     expect(res.lit.size).toBe(0);
   });
 });
+
+// ---- E1: nonlinear diodes/zener + C/L companions + real-cell sources ----
+describe("E1 nonlinear & transient", () => {
+  const D = (id: string, type: "diode" | "zener", params: Record<string, number> = {}): SolDevice => ({
+    id,
+    type,
+    name: id,
+    params,
+  });
+
+  it("silicon diode conducts forward with ~0.7 V drop", () => {
+    const diode = D("D1", "diode", { vf: 0.7 });
+    const r = R("R1", 100);
+    // V1.1 → D1.0(A) … D1.1(K) → R1 → V1.0
+    const wires = [
+      w("w1", "V1", 1, "D1", 0),
+      w("w2", "D1", 1, "R1", 0),
+      w("w3", "R1", 1, "V1", 0),
+    ];
+    const res = simulate([V(5), diode, r], wires, [], true);
+    expect(res.closed).toBe(true);
+    expect(res.faults).toEqual([]);
+    // i = (5 −0.7) / (100 +0.5)
+    expect(res.readings.R1.i).toBeCloseTo(4.3 / 100.5, 4);
+    expect(res.readings.D1.v).toBeCloseTo(0.7 + res.readings.R1.i * 0.5, 3);
+    expect(res.readings.D1.i).toBeCloseTo(res.readings.R1.i, 4);
+  });
+
+  it("diode blocks reverse current (off state ≈ open)", () => {
+    const diode = D("D1", "diode");
+    const r = R("R1", 100);
+    // reverse: high side reaches the CATHODE, anode sits on the low side
+    const wires = [
+      w("w1", "V1", 1, "R1", 0),
+      w("w2", "R1", 1, "D1", 1),
+      w("w3", "D1", 0, "V1", 0),
+    ];
+    const res = simulate([V(5), diode, r], wires, [], true);
+    expect(res.readings.R1.i).toBeLessThan(1e-4);
+    expect(res.readings.D1.i).toBeLessThan(1e-4);
+    // reverse voltage sits across the diode (1e7 bleed)
+    expect(res.readings.D1.v).toBeLessThan(-4.9);
+  });
+
+  it("zener breaks down in reverse at its Z voltage", () => {
+    const z = D("ZD1", "zener", { vz: 5.1 });
+    const r = R("R1", 100);
+    //10 V source reversed across the zener → clamps at ~5.1 V, current flows
+    const wires = [
+      w("w1", "V1", 1, "R1", 0),
+      w("w2", "R1", 1, "ZD1", 1), // cathode to the high side via R
+      w("w3", "ZD1", 0, "V1", 0), // anode to the low side
+    ];
+    const res = simulate([V(10), z, r], wires, [], true);
+    expect(res.readings.R1.i).toBeGreaterThan(0.04);
+    // v(term0 −term1) = anode − cathode ≈ −5.1 −i·0.5
+    expect(res.readings.ZD1.v).toBeLessThan(-5);
+    expect(res.readings.ZD1.v).toBeGreaterThan(-5.6);
+  });
+
+  it("lemon cell delivers through its internal resistance", () => {
+    const lemon: SolDevice = { id: "CEL1", type: "lemon", name: "CEL1", params: {} };
+    const r = R("R1", 100);
+    const wires = [w("w1", "CEL1", 1, "R1", 0), w("w2", "R1", 1, "CEL1", 0)];
+    const res = simulate([lemon, r], wires, [], true);
+    expect(res.faults).toEqual([]);
+    // i =0.9 / (250 +100)
+    expect(res.readings.R1.i).toBeCloseTo(0.9 / 350, 5);
+    // terminal voltage droops below EMF under load
+    expect(res.readings.CEL1.v).toBeLessThan(0.9);
+    expect(res.readings.CEL1.v).toBeGreaterThan(0.2);
+  });
+
+  it("capacitor companion: charges then blocks DC", async () => {
+    const cap: SolDevice = { id: "C1", type: "capacitor", name: "C1", params: { c: 100 } };
+    const r = R("R1", 1000);
+    const wires = [w("w1", "V1", 1, "R1", 0), w("w2", "R1", 1, "C1", 0), w("w3", "C1", 1, "V1", 0)];
+    // fresh history (vc =0): current ≈ E / (R + dt/C)
+    const h0 = { C1: { vc: 0 } };
+    // without history the capacitor is the legacy DC open
+    const res0 = simulate([V(10), cap, r], wires, [], true, {});
+    expect(res0.readings.R1.i).toBeLessThan(1e-6);
+    // explicit hist path via solveNodal
+    const { solveNodal } = await import("./mna");
+    const s0 = solveNodal([V(10), cap, r], wires, [], true, { hist: h0 });
+    expect(s0.ok).toBe(true);
+    const g = (100e-6) / 0.15; // S
+    expect(s0.readings.R1.i).toBeCloseTo(10 / (1000 + 1 / g), 4);
+    // one Euler step from vc=0: cap sees the R/Rc divider →6 V
+    expect(s0.state?.C1.vc).toBeCloseTo(6, 3);
+    // charged history (vc ≈10): effectively open
+    const s1 = solveNodal([V(10), cap, r], wires, [], true, { hist: { C1: { vc: 9.99 } } });
+    expect(Math.abs(s1.readings.R1.i)).toBeLessThan(1e-4);
+  });
+
+  it("inductor companion ramps current from its history", async () => {
+    const ind: SolDevice = { id: "L1", type: "inductor", name: "L1", params: { l: 0.1 } };
+    const r = R("R1", 100);
+    const wires = [w("w1", "V1", 1, "L1", 0), w("w2", "L1", 1, "R1", 0), w("w3", "R1", 1, "V1", 0)];
+    const { solveNodal } = await import("./mna");
+    const s0 = solveNodal([V(10), ind, r], wires, [], true, { hist: { L1: { il: 0 } } });
+    expect(s0.ok).toBe(true);
+    const g = 0.15 / 0.1; // dt/L
+    expect(s0.readings.R1.i).toBeCloseTo(10 / (100 + 1 / g), 4);
+    expect(s0.state?.L1.il).toBeGreaterThan(0.05);
+    // next step: current keeps rising but stays bounded by Ohm
+    const s1 = solveNodal([V(10), ind, r], wires, [], true, { hist: { L1: { il: s0.state!.L1.il! } } });
+    expect(s1.readings.R1.i).toBeGreaterThan(s0.readings.R1.i);
+    expect(s1.readings.R1.i).toBeLessThan(0.11);
+  });
+});

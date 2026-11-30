@@ -17,6 +17,13 @@ export const AR: Record<string, ArName> = {
   "transformer-1p": { label: "محول أحادي الطور", meta: "محول تحكم" },
   "transformer-3p": { label: "محول ثلاثي الطور", meta: "محول قدرة" },
   battery: { label: "بطارية", meta: "تغذية احتياطية" },
+  "battery-9v": { label: "بطارية 9 فولت", meta: "خزانة PP3" },
+  "battery-aa": { label: "بطارية AA", meta: "خلية 1.5 فولت" },
+  "battery-aaa": { label: "بطارية AAA", meta: "خلية 1.5 فولت" },
+  "battery-1.5v": { label: "بطارية 1.5 فولت", meta: "خلية مفردة" },
+  "coin-cell": { label: "بطارية عملة", meta: "CR2032، 3 فولت" },
+  potato: { label: "خلية بطاطا", meta: "بطارية حيوية" },
+  lemon: { label: "خلية ليمون", meta: "بطارية حيوية" },
   generator: { label: "مجموعة مولدة", meta: "مولّد" },
   "three-phase-supply": { label: "تغذية ثلاثية الطور", meta: "400 فولت بين الطورين" },
   // Controls
@@ -49,6 +56,9 @@ export const AR: Record<string, ArName> = {
   // Passives
   resistor: { label: "مقاومة", meta: "حمل / مقاسم" },
   capacitor: { label: "مكثف", meta: "ترشيح / معامل" },
+  "cap-polar": { label: "مكثّف قطبي", meta: "إلكتروليتي" },
+  diode: { label: "دايود", meta: "مقوّم سيليكون" },
+  zener: { label: "دايود زينر", meta: "مرجع جهد" },
   inductor: { label: "ملف حثي", meta: "دوبارة" },
   potentiometer: { label: "مقاوم متغيّر", meta: "مقاسم قابل للضبط" },
   thermistor: { label: "مقاومة حرارية", meta: "NTC ضد التيار المفاجئ" },

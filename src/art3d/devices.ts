@@ -215,6 +215,243 @@ const models: Record<string, Model> = {
     g.add(stud(sx * -30, 0));
     g.add(stud(sx * 30, 0));
   },
+
+  // ---- §1 silicon diode: axial body, cathode band, value tag ----
+  diode: (g, _d, sx) => {
+    g.add(pinX(sx * -30, sx * -7.5, 0, 1.1, 1.1, METAL()));
+    g.add(pinX(sx * 7.5, sx * 30, 0, 1.1, 1.1, METAL()));
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.6, 3.6, 15, 20),
+      mat("#26292e", { rough: 0.5 }),
+    );
+    body.rotation.z = Math.PI / 2;
+    body.position.z = 1.1;
+    g.add(body);
+    const band = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.72, 3.72, 2.4, 20),
+      mat("#d8dce2", { rough: 0.35 }),
+    );
+    band.rotation.z = Math.PI / 2;
+    band.position.set(sx * 5, 0, 1.1); // cathode end (term1 side)
+    g.add(band);
+    const tag = labelPlane("1N4007", 11, 3.4, { fg: "#9aa2ab", size: 24 });
+    tag.position.set(sx * -2, 0, 4.9);
+    g.add(tag);
+  },
+
+  // ---- §1 zener: glass body, black cathode band ----
+  zener: (g, _d, sx) => {
+    g.add(pinX(sx * -30, sx * -7.5, 0, 1.1, 1.1, METAL()));
+    g.add(pinX(sx * 7.5, sx * 30, 0, 1.1, 1.1, METAL()));
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.4, 3.4, 14, 20),
+      mat("#e07a2f", { rough: 0.35 }),
+    );
+    body.rotation.z = Math.PI / 2;
+    body.position.z = 1.1;
+    g.add(body);
+    const band = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.52, 3.52, 2.4, 20),
+      mat("#1c1c1c", { rough: 0.5 }),
+    );
+    band.rotation.z = Math.PI / 2;
+    band.position.set(sx * 4.6, 0, 1.1);
+    g.add(band);
+    const tag = labelPlane("5V1", 8, 3.4, { fg: "#5b3416", size: 24 });
+    tag.position.set(sx * -2, 0, 4.7);
+    g.add(tag);
+  },
+
+  // ---- §1 polarized capacitor: lying electrolytic can, − stripe, + mark ----
+  "cap-polar": (g, _d, sx) => {
+    g.add(pinX(sx * -30, sx * -11.5, 0, 0, 1.2, METAL()));
+    g.add(pinX(sx * 11.5, sx * 30, 0, 0, 1.2, METAL()));
+    const can = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.5, 6.5, 22, 24),
+      mat("#1f3a5f", { rough: 0.45 }),
+    );
+    can.rotation.z = Math.PI / 2;
+    g.add(can);
+    const stripe = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.58, 6.58, 4.5, 24),
+      mat("#c9d2dc", { rough: 0.5 }),
+    );
+    stripe.rotation.z = Math.PI / 2;
+    stripe.position.set(sx * 7.6, 0, 0);
+    g.add(stripe);
+    const minus1 = labelPlane("−", 3.4, 3.4, { fg: "#14171c", size: 40 });
+    minus1.position.set(sx * 7.6, 0, 6.75);
+    g.add(minus1);
+    const plus = labelPlane("+", 5, 5, { fg: "#ffffff", size: 46 });
+    plus.position.set(sx * -9.5, 0, 6.7);
+    g.add(plus);
+    const tag = labelPlane("100µF", 11, 4, { fg: "#aab2bb", size: 26 });
+    tag.position.set(sx * -2.5, -3.4, 6.2);
+    g.add(tag);
+  },
+
+  // ---- §4 cells: shared barrel builder (AA / AAA / D) ----
+  ...(function () {
+    const cell =
+      (len: number, r: number, tag: string): Model =>
+      (g, _d, sx) => {
+        g.add(pinX(sx * -30, sx * -(len / 2 + 2), 0, 0, 1.2, METAL()));
+        g.add(pinX(sx * (len / 2 + 2), sx * 30, 0, 0, 1.2, METAL()));
+        const barrel = new THREE.Mesh(
+          new THREE.CylinderGeometry(r, r, len, 22),
+          mat("#2e7d4f", { rough: 0.5 }),
+        );
+        barrel.rotation.z = Math.PI / 2;
+        g.add(barrel);
+        const band = new THREE.Mesh(
+          new THREE.CylinderGeometry(r + 0.05, r + 0.05, 3.4, 22),
+          mat("#d8dce2", { rough: 0.4 }),
+        );
+        band.rotation.z = Math.PI / 2;
+        band.position.x = sx * (len / 2 - 4);
+        g.add(band);
+        const nub = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.42, r * 0.42, 3, 16),
+          mat("#c6ccd4", { metal: 0.3, rough: 0.4 }),
+        );
+        nub.rotation.z = Math.PI / 2;
+        nub.position.x = sx * -(len / 2 + 1.2);
+        g.add(nub);
+        const label = labelPlane(tag, Math.max(10, len * 0.5), r * 1.3, {
+          fg: "#ffffff",
+          size: 34,
+        });
+        label.position.set(sx * -2, 0, r + 0.25);
+        g.add(label);
+        const plus = labelPlane("+", 4, 4, { fg: "#9ff0bd", size: 40 });
+        plus.position.set(sx * -(len / 2 - 1), -r * 0.55, r + 0.3);
+        g.add(plus);
+      };
+    return {
+      "battery-aa": cell(34, 5.5, "AA"),
+      "battery-aaa": cell(30, 4.6, "AAA"),
+      "battery-1.5v": cell(28, 7, "1.5 V"),
+    } as Record<string, Model>;
+  })(),
+
+  // ---- §49 V block: snap terminals on top, polarity marks ----
+  "battery-9v": (g, _d, sx) => {
+    g.add(pinX(sx * -30, sx * -13, 0, 0, 1.2, METAL()));
+    g.add(pinX(sx * 13, sx * 30, 0, 0, 1.2, METAL()));
+    g.add(roundedBox(26, 30, 13, 2.5, mat("#23262b", { rough: 0.6 })));
+    for (const x of [-5, 5]) {
+      const snap = new THREE.Mesh(
+        new THREE.CylinderGeometry(3, 3, 4.5, 16),
+        METAL(),
+      );
+      snap.position.set(x, -17, 0);
+      g.add(snap);
+    }
+    const face = labelPlane("9 V", 16, 9, { fg: "#ffffff", size: 46 });
+    face.position.set(0, -2, 7.4);
+    g.add(face);
+    const plus = labelPlane("+", 5, 5, { fg: "#9ff0bd", size: 44 });
+    plus.position.set(sx * -8.5, 9.5, 7.4);
+    g.add(plus);
+    const minus = labelPlane("−", 5, 5, { fg: "#e8eef4", size: 46 });
+    minus.position.set(sx * 8.5, 9.5, 7.4);
+    g.add(minus);
+  },
+
+  // ---- §4 coin cell: CR2032 disc facing the viewer ----
+  "coin-cell": (g, _d, sx) => {
+    g.add(pinX(sx * -30, sx * -10.5, 0, 0, 1.1, METAL()));
+    g.add(pinX(sx * 10.5, sx * 30, 0, 0, 1.1, METAL()));
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(10, 10, 4.4, 28),
+      mat("#9aa2ab", { metal: 0.3, rough: 0.45 }),
+    );
+    disc.rotation.x = Math.PI / 2;
+    g.add(disc);
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.8, 7.8, 1, 28),
+      mat("#c6ccd4", { metal: 0.3, rough: 0.4 }),
+    );
+    cap.rotation.x = Math.PI / 2;
+    cap.position.z = 2.4;
+    g.add(cap);
+    const tag = labelPlane("CR2032", 13, 4, { fg: "#3c4148", size: 26 });
+    tag.position.set(0, -1.5, 3.05);
+    g.add(tag);
+    const plus = labelPlane("+", 4.4, 4.4, { fg: "#3c4148", size: 40 });
+    plus.position.set(sx * -9.5, 6.5, 3.05);
+    g.add(plus);
+  },
+
+  // ---- §4 bio cells: organic blob + Cu/Zn electrodes ----
+  potato: (g, _d, sx) => {
+    g.add(pinX(sx * -30, sx * -12, 0, 0.5, 1.1, METAL()));
+    g.add(pinX(sx * 12, sx * 30, 0, 0.5, 1.1, METAL()));
+    const blob = new THREE.Mesh(
+      new THREE.SphereGeometry(9, 22, 16),
+      mat("#c9a86a", { rough: 0.9 }),
+    );
+    blob.scale.set(1.5, 1.02, 0.85);
+    blob.position.y = 1.5;
+    g.add(blob);
+    const cu = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.3, 1.3, 15, 14),
+      mat("#b87333", { metal: 0.3, rough: 0.5 }),
+    );
+    cu.position.set(sx * -5, -7.5, 0);
+    g.add(cu);
+    const zn = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.3, 1.3, 13, 14),
+      mat("#9aa2ab", { metal: 0.3, rough: 0.45 }),
+    );
+    zn.position.set(sx * 5, -6.5, 0);
+    g.add(zn);
+    const t1 = labelPlane("Cu", 5, 3, { fg: "#7c4a1e", size: 26 });
+    t1.position.set(sx * -5, -15.8, 1.6);
+    g.add(t1);
+    const t2 = labelPlane("Zn", 5, 3, { fg: "#3c4148", size: 26 });
+    t2.position.set(sx * 5, -13.6, 1.6);
+    g.add(t2);
+  },
+
+  lemon: (g, _d, sx) => {
+    g.add(pinX(sx * -30, sx * -13, 0, 0.5, 1.1, METAL()));
+    g.add(pinX(sx * 13, sx * 30, 0, 0.5, 1.1, METAL()));
+    const blob = new THREE.Mesh(
+      new THREE.SphereGeometry(8.5, 22, 16),
+      mat("#eab308", { rough: 0.75 }),
+    );
+    blob.scale.set(1.65, 1, 0.82);
+    blob.position.y = 2;
+    g.add(blob);
+    for (const tx of [-13.5, 13.5]) {
+      const tip = new THREE.Mesh(
+        new THREE.SphereGeometry(2.6, 14, 10),
+        mat("#d97706", { rough: 0.75 }),
+      );
+      tip.scale.set(0.8, 1, 0.8);
+      tip.position.set(tx, 2, 0);
+      g.add(tip);
+    }
+    const cu = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.3, 1.3, 14, 14),
+      mat("#b87333", { metal: 0.3, rough: 0.5 }),
+    );
+    cu.position.set(sx * -5, -6.5, 0);
+    g.add(cu);
+    const zn = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.3, 1.3, 12, 14),
+      mat("#9aa2ab", { metal: 0.3, rough: 0.45 }),
+    );
+    zn.position.set(sx * 5, -5.5, 0);
+    g.add(zn);
+    const t1 = labelPlane("Cu", 5, 3, { fg: "#7c4a1e", size: 26 });
+    t1.position.set(sx * -5, -14.4, 1.6);
+    g.add(t1);
+    const t2 = labelPlane("Zn", 5, 3, { fg: "#3c4148", size: 26 });
+    t2.position.set(sx * 5, -12.4, 1.6);
+    g.add(t2);
+  },
 };
 
 export const MODELED_TYPES = Object.keys(models);

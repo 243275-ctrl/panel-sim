@@ -16,6 +16,8 @@ export type ParamField =
       step?: number;
       /** fallback when the device has no stored value */
       def: number;
+      /** E3 live input: emphasised while the simulation runs */
+      live?: boolean;
     }
   | {
       key: string;
@@ -33,6 +35,7 @@ export type ParamField =
       max: number;
       step?: number;
       def: number;
+      live?: boolean;
     }
   | { kind: "hint"; text: string };
 

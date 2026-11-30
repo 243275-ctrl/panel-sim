@@ -13,6 +13,16 @@ import {
   type SolWire,
 } from "./mna";
 import { evalLadder, INPUTS, type PlcIO, type Program } from "./ladder";
+import {
+  DT_MS,
+  commitTransient,
+  histSnapshot,
+  noteSolved,
+  resetTransient,
+  seedTransient,
+} from "./transient";
+
+export { commitTransient, resetTransient, seedTransient };
 
 export type { SolDevice, SolWire };
 
@@ -65,6 +75,13 @@ const MODELLED: DeviceType[] = [
   "source",
   "ac-source",
   "battery",
+  "battery-9v",
+  "battery-aa",
+  "battery-aaa",
+  "battery-1.5v",
+  "coin-cell",
+  "potato",
+  "lemon",
   "generator",
   "ground",
   "button",
@@ -92,6 +109,9 @@ const MODELLED: DeviceType[] = [
   "rccb",
   "resistor",
   "capacitor",
+  "cap-polar",
+  "diode",
+  "zener",
   "inductor",
   "potentiometer",
   "thermistor",
@@ -212,16 +232,21 @@ export function simulate(
   let switches = initialSwitches(devices, pressed, running);
   let runMap: Record<string, boolean> = {};
   for (const d of devices) if (d.type === "vfd") runMap[d.id] = d.params.run === 1;
-  let nodal: { ok: boolean; readings: Record<string, Reading>; fault?: string } = {
-    ok: false,
-    readings: {},
-  };
+  let nodal: {
+    ok: boolean;
+    readings: Record<string, Reading>;
+    fault?: string;
+    state?: Record<string, { vc?: number; il?: number }>;
+    conducting?: Record<string, boolean>;
+  } = { ok: false, readings: {} };
   for (let iter = 0; iter < 5; iter++) {
     nodal = solveNodal(devices, wires, pressed, running, {
       switches,
       plcOut,
       runMap,
       tripped: ctx.tripped,
+      hist: histSnapshot(devices),
+      dtMs: DT_MS,
     });
     const next = deriveStates(devices, nodal.readings, plcOut);
     const same =
@@ -231,8 +256,10 @@ export function simulate(
     runMap = next.runMap;
     if (same || !nodal.ok) break;
   }
-  if (nodal.ok) readings = nodal.readings;
-  else if (nodal.fault) faults.push(nodal.fault);
+  if (nodal.ok) {
+    readings = nodal.readings;
+    if (nodal.state) noteSolved(nodal.state);
+  } else if (nodal.fault) faults.push(nodal.fault);
 
   // connectivity view with final switch states
   const uf = new Union();
@@ -245,6 +272,9 @@ export function simulate(
     !tripped[d.id] &&
     (isShort(d, pressed, running, switches) ||
       isResistive(d) ||
+      d.type === "inductor" ||
+      ((d.type === "diode" || d.type === "zener") &&
+        nodal.conducting?.[d.id] === true) ||
       (d.type === "vfd" && runMap[d.id] === true));
   for (const d of devices)
     if (bridges(d)) uf.union(termKey(d.id, 0), termKey(d.id, 1));

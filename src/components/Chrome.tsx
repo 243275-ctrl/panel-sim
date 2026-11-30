@@ -477,10 +477,15 @@ export function PropertiesPanel() {
                     </select>
                   </div>
                 );
+              const liveTag =
+                f.live && s.running ? <span className="live-tag">LIVE</span> : null;
               if (f.kind === "slider")
                 return (
                   <div key={key} className="field">
-                    <label htmlFor={`pf-${key}`}>{f.label}</label>
+                    <label htmlFor={`pf-${key}`}>
+                      {f.label}
+                      {liveTag}
+                    </label>
                     <input
                       id={`pf-${key}`}
                       type="range"
@@ -498,7 +503,10 @@ export function PropertiesPanel() {
                 );
               return (
                 <div key={key} className="field">
-                  <label htmlFor={`pf-${key}`}>{f.label}</label>
+                  <label htmlFor={`pf-${key}`}>
+                    {f.label}
+                    {liveTag}
+                  </label>
                   <input
                     id={`pf-${key}`}
                     type="number"

@@ -343,3 +343,22 @@ branches), then M3 motors + control.
   wire z above devices. Verified: tsc clean · vitest **94/94 (14 files)** · build · headless
   screenshots (V1 closeup, H1 lamp, Run state) · lens OFF (20,82,47) → ON (65,255,140)
   holding S1 while running · PNG export downloads · zero page errors.
+- **2026-11-24 — component library P2 (engines E1+E3, §1 General + §4 Power):** first
+  complete wave per §17. **E1 transient+nonlinear**: `solveNodal` now runs a PWL Newton
+  loop — diode/zener always carry a branch row (off =1e7 Ω bleed, on = Vf +0.5 Ω, zener
+  reverse = −Vz), voltage activates / current deactivates (hysteresis, ≤8 passes);
+  `conducting` feeds loop detection so a reverse-biased diode reads as an open loop.
+  C (capacitor + new cap-polar) and L use Norton companions whose histories live in
+  `solver/transient.ts` — seeded on Run, committed once per150 ms tick (many solves per
+  render all read the same frozen history), wiped on Stop/Reset; without a history every
+  solve keeps the legacy DC behaviour (cap = open, L =1 mΩ short) so old tests stayed
+  green untouched. Real cells (potato400 Ω / lemon250 Ω) stamp Thevenin internal
+  resistance in the source branch row — lemon powers a100 Ω load at0.9/(250+100) A.
+  **E3 live inputs**: `live?: boolean` on schema fields + green LIVE badge while running
+  (source/AC/battery/§4 cells/cap voltage or EMF adjustable mid-run). **New parts (10)**:
+  diode, zener, cap-polar (§1) + battery-9v/aa/aaa/1.5v, coin-cell, potato, lemon (§4) —
+  registry + Arabic names + schema fields + SVG art (art contract63→73) + procedural3-D
+  models (16 modeled total, sidebar thumbnails auto) + solver models. Verified: tsc clean
+  · vitest **100/100 (14 files, +6 E1)** · build · browser: Arabic search "زينر" → Zener
+  tile, lemon+diode placed and rendered by DeviceGL, LIVE badge visible while running,
+  zero page errors.

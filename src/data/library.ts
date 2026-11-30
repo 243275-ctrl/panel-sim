@@ -28,6 +28,13 @@ export const LIBRARY: LibItem[] = [
   { type: "transformer-1p", label: "Transformer 1-phase", meta: "control transformer", category: "Power", prefix: "TC", sim: false, terms: ["H1", "H2"] },
   { type: "transformer-3p", label: "Transformer 3-phase", meta: "power transformer", category: "Power", prefix: "TM", sim: false, terms: ["H1", "H2"] },
   { type: "battery", label: "Battery", meta: "DC backup", category: "Power", prefix: "BT", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "battery-9v", label: "Battery, 9 V", meta: "PP3 block cell", category: "Power", prefix: "BT", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "battery-aa", label: "Battery, AA", meta: "1.5 V cell", category: "Power", prefix: "BT", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "battery-aaa", label: "Battery, AAA", meta: "1.5 V cell", category: "Power", prefix: "BT", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "battery-1.5v", label: "Battery, 1.5 V", meta: "single cell", category: "Power", prefix: "BT", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "coin-cell", label: "Coin cell", meta: "CR2032, 3 V", category: "Power", prefix: "BT", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "potato", label: "Potato cell", meta: "bio battery", category: "Power", prefix: "CEL", sim: true, terms: ["Cu", "Zn"], kinds: ["pwr+", "gnd"] },
+  { type: "lemon", label: "Lemon cell", meta: "bio battery", category: "Power", prefix: "CEL", sim: true, terms: ["Cu", "Zn"], kinds: ["pwr+", "gnd"] },
   { type: "generator", label: "Generator set", meta: "genset", category: "Power", prefix: "GEN", sim: true, terms: ["L1", "L2"], kinds: ["pwr+", "pwr+"] },
   // ---- Controls ----
   { type: "button", label: "Push button, NO", meta: "momentary, starts", category: "Controls", prefix: "S", sim: true, terms: ["1", "2"] },
@@ -59,6 +66,9 @@ export const LIBRARY: LibItem[] = [
   // ---- Passives ----
   { type: "resistor", label: "Resistor", meta: "load / divider", category: "Passives", prefix: "R", sim: true, terms: ["1", "2"] },
   { type: "capacitor", label: "Capacitor", meta: "filter / factor", category: "Passives", prefix: "C", sim: true, terms: ["1", "2"] },
+  { type: "cap-polar", label: "Capacitor, polarized", meta: "electrolytic", category: "Passives", prefix: "C", sim: true, terms: ["+", "−"] },
+  { type: "diode", label: "Diode", meta: "silicon rectifier", category: "Passives", prefix: "D", sim: true, terms: ["A", "K"] },
+  { type: "zener", label: "Zener diode", meta: "voltage reference", category: "Passives", prefix: "ZD", sim: true, terms: ["A", "K"] },
   { type: "inductor", label: "Inductor", meta: "choke", category: "Passives", prefix: "L", sim: true, terms: ["1", "2"] },
   { type: "potentiometer", label: "Potentiometer", meta: "adjustable divider", category: "Passives", prefix: "RV", sim: true, terms: ["1", "2"] },
   { type: "thermistor", label: "Thermistor", meta: "NTC inrush guard", category: "Passives", prefix: "PTC", sim: true, terms: ["1", "2"] },

@@ -1,6 +1,6 @@
 # Master Component Library — pre-work: inspection, inventory, architecture
 
-Date: 2026-11-24 · Status: **Q1–Q3 ANSWERED · P0 DELIVERED · P1 (3-D stage) DELIVERED**
+Date: 2026-11-24 · Status: **Q1–Q3 ANSWERED · P0 · P1 · P2 (engines E1+E3, §1+§4) DELIVERED**
 (Q1 engines-first · Q2 Arduino runtime = later milestone · Q3 first wave = basics §1+§4+§2+§3)
 Source: user "MASTER PROMPT – Complete Tinkercad Circuits Component Library" (17 sections).
 Rules from §16: inspect first · no duplicates · unified component system · separate 3-D
@@ -119,7 +119,17 @@ Zoom-to-detail: existing `view.k` sync, allow k→8 with device LODs (labels app
   includes device layer, front SVG keeps all interaction. Verified: **94/94**, headless
   pixel probes (upright labels, silver metal, lit lens OFF (20,82,47) → ON (65,255,140)
   while holding S1), PNG export contains devices, zero page errors.
-- **P2 Engines E1+E3 + §1 General + §4 Power** — first *complete* new parts per §17 checklist.
+- **P2 Engines E1+E3 + §1 General + §4 Power — DELIVERED** — E1: PWL Newton
+  iteration for diode/zener branches (Vf / Zener clamp / blocking) inside the
+  MNA assembler, C/L Norton companions committed once per150 ms tick via
+  `solver/transient.ts` (histories via `SolveOpt.hist` — mna stays pure), real
+  cells stamp Thevenin internal R (potato400 Ω, lemon250 Ω by default). E3:
+  `live` schema fields emphasised with a LIVE badge while running (source /
+  AC / battery / §4 cells / cap). §1: diode, zener, cap-polar. §4: battery-9v,
+  aa, aaa,1.5v, coin-cell, potato, lemon —7 new sources with adjustable EMF.
+ 10 new procedural3-D models (16 total), bilingual search verified, +6 solver
+  tests → **100/100**; browser: placed lemon+diode render in GL, LIVE badge on
+  Voltage, zero page errors.
 - **P3 §2 Input (E3)** — interactive sensors.
 - **P4 §3 Output (E6)** — animated outputs.
 - **P5 §5 Breadboards (E5)**.

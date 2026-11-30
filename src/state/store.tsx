@@ -7,7 +7,13 @@ import {
   type ReactNode,
 } from "react";
 import { emptyIO, type PlcIO, type Program } from "../solver/ladder";
-import { scanPlc, simulate } from "../solver/solver";
+import {
+  commitTransient,
+  resetTransient,
+  scanPlc,
+  seedTransient,
+  simulate,
+} from "../solver/solver";
 import { deviceRect, routeWire, terminalPos } from "../canvas/routing";
 import { kindOf } from "../data/library";
 import { compatWarning } from "./compat";
@@ -20,6 +26,13 @@ export type DeviceType =
   | "transformer-1p"
   | "transformer-3p"
   | "battery"
+  | "battery-9v"
+  | "battery-aa"
+  | "battery-aaa"
+  | "battery-1.5v"
+  | "coin-cell"
+  | "potato"
+  | "lemon"
   | "generator"
   | "button"
   | "button-nc"
@@ -49,6 +62,9 @@ export type DeviceType =
   | "inductor"
   | "potentiometer"
   | "thermistor"
+  | "diode"
+  | "zener"
+  | "cap-polar"
   | "motor"
   | "motor-1ph"
   | "motor-dc"
@@ -196,6 +212,13 @@ const PREFIX: Record<DeviceType, string> = {
   "transformer-1p": "TC",
   "transformer-3p": "TM",
   battery: "BT",
+  "battery-9v": "BT",
+  "battery-aa": "BT",
+  "battery-aaa": "BT",
+  "battery-1.5v": "BT",
+  "coin-cell": "BT",
+  potato: "CEL",
+  lemon: "CEL",
   generator: "GEN",
   button: "S",
   "button-nc": "S",
@@ -225,6 +248,9 @@ const PREFIX: Record<DeviceType, string> = {
   inductor: "L",
   potentiometer: "RV",
   thermistor: "PTC",
+  diode: "D",
+  zener: "ZD",
+  "cap-polar": "C",
   motor: "M",
   "motor-1ph": "M",
   "motor-dc": "MD",
@@ -715,9 +741,12 @@ function base(state: State, a: Action): State {
         selection: null,
       };
     }
-    case "run":
+    case "run": {
+      seedTransient(state.devices); // E1 initial conditions (vc =0, il =0)
       return { ...state, running: true, notice: null, plc: emptyIO() };
+    }
     case "stop":
+      resetTransient(); // E1 histories live only while running
       return {
         ...state,
         running: false,
@@ -725,6 +754,7 @@ function base(state: State, a: Action): State {
         plc: emptyIO(),
       };
     case "reset":
+      resetTransient();
       return {
         ...state,
         running: false,
@@ -815,6 +845,8 @@ function base(state: State, a: Action): State {
       }
     case "tick": {
       if (!state.running) return state;
+      // E1: commit the last solved C/L state → one time step advanced
+      commitTransient(state.devices);
       // thermal overload protection: latch a trip before the next scan
       const sim = simulate(state.devices, state.wires, state.pressed, true, {
         plcOut: state.plc.outputs,

@@ -2,6 +2,8 @@
 // Node graph from wires + ideal shorts; resistive branches; voltage-source
 // branch currents; per-terminal voltages (tv) for PLC input sensing.
 // Multi-terminal devices: PLC (pwr + 4 DI + 4 DO), VFD (out/in/DI).
+// E1 additions: piecewise-linear Newton iteration for diode/zener branches
+// and C/L companion models (histories arrive via SolveOpt.hist).
 import type { DeviceType } from "../state/store";
 
 export interface Reading {
@@ -17,6 +19,10 @@ export interface NodalResult {
   ok: boolean;
   fault?: string;
   readings: Record<string, Reading>;
+  /** E1: solved C/L state for the transient module to commit */
+  state?: Record<string, { vc?: number; il?: number }>;
+  /** E1: nonlinear devices currently conducting (PWL mode ≠ off) */
+  conducting?: Record<string, boolean>;
 }
 
 export interface SolDevice {
@@ -39,6 +45,10 @@ export interface SolveOpt {
   runMap?: Record<string, boolean>;
   /** latched thermal-overload trips — open circuits until manual reset */
   tripped?: Record<string, boolean>;
+  /** E1: committed C/L histories (id → {vc, il}); absent = DC ideal */
+  hist?: Record<string, { vc?: number; il?: number }>;
+  /** E1: time step for companion models (ms, default150 = store tick) */
+  dtMs?: number;
 }
 
 const termKey = (dev: string, term: number) => `${dev}:${term}`;
@@ -48,6 +58,13 @@ export const SOURCE_TYPES: DeviceType[] = [
   "ac-source",
   "battery",
   "generator",
+  "battery-9v",
+  "battery-aa",
+  "battery-aaa",
+  "battery-1.5v",
+  "coin-cell",
+  "potato",
+  "lemon",
 ];
 
 /** ideal shorts: merge their two terminals (normally-closed paths) */
@@ -62,7 +79,6 @@ const SHORT_TYPES: DeviceType[] = [
   "terminal-block",
   "junction-box",
   "connector",
-  "inductor",
   "estop",
   "selector",
   "keyswitch",
@@ -146,7 +162,20 @@ export function emfOf(d: SolDevice): number {
   if (d.params.v) return d.params.v;
   if (d.type === "ac-source") return 230;
   if (d.type === "generator") return 400;
+  if (d.type === "battery-9v") return 9;
+  if (d.type === "battery-aa" || d.type === "battery-aaa" || d.type === "battery-1.5v")
+    return 1.5;
+  if (d.type === "coin-cell") return 3;
+  if (d.type === "potato" || d.type === "lemon") return 0.9;
   return 24;
+}
+
+/** internal (Thevenin) resistance of real cells — bio cells are high */
+export function internalR(d: SolDevice): number {
+  if (d.params.rint) return d.params.rint;
+  if (d.type === "potato") return 400;
+  if (d.type === "lemon") return 250;
+  return 0;
 }
 
 class Union {
@@ -154,14 +183,17 @@ class Union {
   find(x: string): string {
     if (!this.p.has(x)) this.p.set(x, x);
     let r = x;
-    while (this.p.get(r) !== r) r = this.p.get(r)!;
+    while (this.get(r) !== r) r = this.get(r)!;
     let c = x;
-    while (this.p.get(c) !== r) {
-      const n = this.p.get(c)!;
+    while (this.get(c) !== r) {
+      const n = this.get(c)!;
       this.p.set(c, r);
       c = n;
     }
     return r;
+  }
+  private get(k: string): string {
+    return this.p.get(k) ?? k;
   }
   union(a: string, b: string) {
     const ra = this.find(a);
@@ -178,10 +210,11 @@ function gauss(A: number[][], b: number[]): number[] | null {
   for (let k = 0; k < n && row < n; k++) {
     // partial pivot over the active rows
     let p = -1;
-    for (let r = row; r < n; r++)
+    for (let r = row; r < n; r++) {
       if (p < 0 || Math.abs(A[r][k]) > Math.abs(A[p][k])) {
         if (Math.abs(A[r][k]) > 1e-12) p = r;
       }
+    }
     if (p < 0) continue; // column k never pivots → unknown stays free (0)
     if (p !== row) {
       const t = A[p];
@@ -213,6 +246,8 @@ function gauss(A: number[][], b: number[]): number[] | null {
   }
   return x;
 }
+
+type DMode = "off" | "on" | "zb";
 
 export function solveNodal(
   devices: SolDevice[],
@@ -250,7 +285,7 @@ export function solveNodal(
     if (!indexOf.has(root)) indexOf.set(root, indexOf.size);
     return indexOf.get(root)!;
   };
-  // pre-register EVERY terminal (PLC: 10, VFD: 6) so n is final before
+  // pre-register EVERY terminal (PLC:10, VFD:6) so n is final before
   // the matrix is allocated — lazy registration would corrupt indexing
   const termCountOf = (d: SolDevice) =>
     d.type === "plc" ? 10 : d.type === "vfd" ? 6 : 2;
@@ -260,117 +295,265 @@ export function solveNodal(
 
   const n = indexOf.size;
   const srcCount = sources.length;
-  // extra branch-current unknowns: type sources + VFD outputs + PLC DO channels
   const vfdDevs = devices.filter(
     (d) => d.type === "vfd" && (runMap[d.id] || d.params.run === 1),
   );
   const doChans: { dev: SolDevice; ch: number }[] = [];
   const plc = devices.find((d) => d.type === "plc");
   if (plc) {
-    for (let ch = 0; ch < 4; ch++)
-      if (plcOut[ch]) doChans.push({ dev: plc, ch });
+    for (let ch = 0; ch < 4; ch++) if (plcOut[ch]) doChans.push({ dev: plc, ch });
   }
-  const branchUnknowns = srcCount + vfdDevs.length + doChans.length;
-  const size = n + branchUnknowns;
-  const A: number[][] = Array.from({ length: size }, () =>
-    new Array<number>(size).fill(0),
-  );
-  const b = new Array<number>(size).fill(0);
+  // E1 nonlinear devices always take a branch row → matrix size is fixed and
+  // the PWL iteration only rewrites coefficients between passes.
+  const nonlin = devices.filter((d) => d.type === "diode" || d.type === "zener");
+  const modes = new Map<string, DMode>();
+  for (const d of nonlin) modes.set(d.id, "off");
 
   const idx = (dev: string, term: number) => nodeCount(uf.find(termKey(dev, term)));
+  const vAt = (xv: number[], dev: string, term: number) => {
+    const i = idx(dev, term);
+    return i < 0 ? 0 : xv[i];
+  };
 
-  const stampR = (a: number, bb: number, R: number) => {
-    if (a === bb) return;
-    const G = 1 / R;
-    if (a >= 0) A[a][a] += G;
-    if (bb >= 0) A[bb][bb] += G;
-    if (a >= 0 && bb >= 0) {
-      A[a][bb] -= G;
-      A[bb][a] -= G;
-    }
-  };
-  let rowCursor = n;
-  const stampV = (plus: number, minus: number, E: number) => {
-    const row = rowCursor++;
-    if (plus >= 0) {
-      A[plus][row] += 1;
-      A[row][plus] += 1;
-    }
-    if (minus >= 0) {
-      A[minus][row] -= 1;
-      A[row][minus] -= 1;
-    }
-    b[row] = E;
-    return row;
-  };
+  const dtS = (opt.dtMs ?? 150) / 1000;
+  const isCap = (t: string) => t === "capacitor" || t === "cap-polar";
+
   const srcRow = new Map<string, number>();
-
-  // 3) resistive main-pair devices (2-terminal loads & coils)
-  for (const d of devices) {
-    if (d.type === "plc" || d.type === "vfd") continue;
-    if (opt.tripped?.[d.id]) continue; // tripped overload = open circuit
-    const R = resistanceOf(d);
-    if (R === null) continue;
-    stampR(idx(d.id, 0), idx(d.id, 1), R);
-  }
-
-  // 4) type sources: + at term1, − at term0 → v(term1) − v(term0) = E
-  for (const s of sources) {
-    const row = stampV(idx(s.id, 1), idx(s.id, 0), emfOf(s));
-    srcRow.set(s.id, row);
-  }
-
-  // 5) VFD channels: out pair (U=0,W=1) source at E = 400·f/50 when running;
-  //    mains pair (L=2,N=3) R load; DI1 sense R to COM (5)
   const vfdRow = new Map<string, number>();
-  for (const vf of vfdDevs) {
-    const f = vf.params.f ?? 50;
-    const E = 400 * (f / 50);
-    vfdRow.set(vf.id, stampV(idx(vf.id, 1), idx(vf.id, 0), E));
-    stampR(idx(vf.id, 2), idx(vf.id, 3), 2000); // line-side draw
-    stampR(idx(vf.id, 4), idx(vf.id, 5), 1e4); // DI1 sense
-  }
-
-  // 6) PLC channels: pwr pair (L+=0, M=1) R load; DI (2+i ↔ 1) 10k sink;
-  //    DO (6+i → 1) sourcing 24 V when the program turns the bit on
   const doRow = new Map<number, number>();
-  if (plc) {
-    stampR(idx(plc.id, 0), idx(plc.id, 1), 100);
-    for (let ch = 0; ch < 4; ch++) stampR(idx(plc.id, 2 + ch), idx(plc.id, 1), 1e4);
-    for (const { dev, ch } of doChans)
-      doRow.set(ch, stampV(idx(dev.id, 6 + ch), idx(dev.id, 1), 24));
+  const diodeRow = new Map<string, number>();
+  let x: number[] | null = null;
+  let converged = false;
+
+  // ---- assemble + solve + update PWL modes until stable (max8 passes) ----
+  for (let nit = 0; nit < 8 && !converged; nit++) {
+    const branchUnknowns = srcCount + vfdDevs.length + doChans.length + nonlin.length;
+    const size = n + branchUnknowns;
+    const A: number[][] = Array.from({ length: size }, () =>
+      new Array<number>(size).fill(0),
+    );
+    const b = new Array<number>(size).fill(0);
+
+    const stampR = (a: number, bb: number, R: number) => {
+      if (a === bb) return;
+      const G = 1 / R;
+      if (a >= 0) A[a][a] += G;
+      if (bb >= 0) A[bb][bb] += G;
+      if (a >= 0 && bb >= 0) {
+        A[a][bb] -= G;
+        A[bb][a] -= G;
+      }
+    };
+    const stampI = (a: number, bb: number, I: number) => {
+      // ideal current source driving I from node a to node bb
+      if (a >= 0) b[a] -= I;
+      if (bb >= 0) b[bb] += I;
+    };
+    let rowCursor = n;
+    const stampV = (plus: number, minus: number, E: number) => {
+      const row = rowCursor++;
+      if (plus >= 0) {
+        A[plus][row] += 1;
+        A[row][plus] += 1;
+      }
+      if (minus >= 0) {
+        A[minus][row] -= 1;
+        A[row][minus] -= 1;
+      }
+      b[row] = E;
+      return row;
+    };
+    srcRow.clear();
+    vfdRow.clear();
+    doRow.clear();
+    diodeRow.clear();
+
+    // 3) main-pair devices: resistive stamps + E1 C/L companions
+    for (const d of devices) {
+      if (d.type === "plc" || d.type === "vfd") continue;
+      if (opt.tripped?.[d.id]) continue; // tripped overload = open circuit
+      if (d.type === "inductor") {
+        const h = opt.hist?.[d.id]?.il;
+        if (h === undefined) {
+          stampR(idx(d.id, 0), idx(d.id, 1), 1e-3); // DC ideal short
+        } else {
+          // Norton companion: i = i_hist + (dt/L)·Δv
+          const G = dtS / (d.params.l ?? 0.1);
+          stampR(idx(d.id, 0), idx(d.id, 1), 1 / G);
+          stampI(idx(d.id, 0), idx(d.id, 1), h);
+        }
+        continue;
+      }
+      if (isCap(d.type)) {
+        const h = opt.hist?.[d.id]?.vc;
+        if (h !== undefined) {
+          // Norton companion: i = C·(Δv − v_hist)/dt
+          const G = ((d.params.c ?? 100) * 1e-6) / dtS;
+          if (G > 0) {
+            stampR(idx(d.id, 0), idx(d.id, 1), 1 / G);
+            stampI(idx(d.id, 0), idx(d.id, 1), -G * h);
+          }
+        }
+        continue; // no history yet → DC open (legacy behaviour)
+      }
+      const R = resistanceOf(d);
+      if (R === null) continue;
+      stampR(idx(d.id, 0), idx(d.id, 1), R);
+    }
+
+    // 4) type sources: + at term1, − at term0 → v(term1) − v(term0) = E
+    //    real cells add their Thevenin resistance inside the branch row
+    for (const s of sources) {
+      const row = stampV(idx(s.id, 1), idx(s.id, 0), emfOf(s));
+      const rint = internalR(s);
+      if (rint > 0) A[row][row] -= rint;
+      srcRow.set(s.id, row);
+    }
+
+    // 5) VFD channels: out pair (U=0,W=1) source at E =400·f/50 when running;
+    //    mains pair (L=2,N=3) R load; DI1 sense R to COM (5)
+    for (const vf of vfdDevs) {
+      const f = vf.params.f ?? 50;
+      const E = 400 * (f / 50);
+      vfdRow.set(vf.id, stampV(idx(vf.id, 1), idx(vf.id, 0), E));
+      stampR(idx(vf.id, 2), idx(vf.id, 3), 2000); // line-side draw
+      stampR(idx(vf.id, 4), idx(vf.id, 5), 1e4); // DI1 sense
+    }
+
+    // 6) PLC channels: pwr pair (L+=0, M=1) R load; DI (2+i ↔1)10k sink;
+    //    DO (6+i →1) sourcing24 V when the program turns the bit on
+    if (plc) {
+      stampR(idx(plc.id, 0), idx(plc.id, 1), 100);
+      for (let ch = 0; ch < 4; ch++) stampR(idx(plc.id, 2 + ch), idx(plc.id, 1), 1e4);
+      for (const { dev, ch } of doChans)
+        doRow.set(ch, stampV(idx(dev.id, 6 + ch), idx(dev.id, 1), 24));
+    }
+
+    //6b) E1 nonlinear branches (PWL): v_ak = Veff + R·i, KCL mirrored from
+    //    stampV so positive x[row] = forward current (anode → cathode)
+    for (const d of nonlin) {
+      const mode = modes.get(d.id) ?? "off";
+      const vf = d.params.vf ?? 0.7;
+      const vz = d.params.vz ?? 5.1;
+      const R = mode === "off" ? 1e7 : 0.5;
+      const Veff = mode === "on" ? vf : mode === "zb" ? -vz : 0;
+      const row = rowCursor++;
+      const a = idx(d.id, 0);
+      const k = idx(d.id, 1);
+      if (a >= 0) {
+        A[a][row] += 1;
+        A[row][a] += 1;
+      }
+      if (k >= 0) {
+        A[k][row] -= 1;
+        A[row][k] -= 1;
+      }
+      A[row][row] -= R;
+      b[row] = Veff;
+      diodeRow.set(d.id, row);
+    }
+
+    x = gauss(A, b);
+    if (!x)
+      return {
+        ok: false,
+        fault: "Nodal solve failed — conflicting or floating ideal sources",
+        readings: {},
+      };
+
+    // PWL mode update (voltage activates, current deactivates → hysteresis)
+    let changed = false;
+    for (const d of nonlin) {
+      const vAk = vAt(x, d.id, 0) - vAt(x, d.id, 1);
+      const i = x[diodeRow.get(d.id)!];
+      const mode = modes.get(d.id)!;
+      const vf = d.params.vf ?? 0.7;
+      const vz = d.params.vz ?? 5.1;
+      let next = mode;
+      if (mode === "off") {
+        if (vAk > vf + 0.02) next = "on";
+        else if (d.type === "zener" && vAk < -vz - 0.02) next = "zb";
+      } else if (mode === "on") {
+        if (i < -1e-6) next = "off";
+      } else {
+        // zb: reverse conduction carries negative branch current
+        if (i > 1e-6) next = "off";
+      }
+      if (next !== mode) {
+        modes.set(d.id, next);
+        changed = true;
+      }
+    }
+    if (!changed) converged = true;
   }
 
-  const x = gauss(A, b);
   if (!x)
     return {
       ok: false,
       fault: "Nodal solve failed — conflicting or floating ideal sources",
       readings: {},
     };
+  const xv = x;
 
-  const vAt = (dev: string, term: number) => {
-    const i = idx(dev, term);
-    return i < 0 ? 0 : x[i];
-  };
+  // E1 solved state for the transient module (only with a seeded history)
+  const state: Record<string, { vc?: number; il?: number }> = {};
+  for (const d of devices) {
+    if (isCap(d.type)) {
+      if (opt.hist?.[d.id]?.vc !== undefined)
+        state[d.id] = { vc: vAt(xv, d.id, 0) - vAt(xv, d.id, 1) };
+    } else if (d.type === "inductor") {
+      const h = opt.hist?.[d.id]?.il;
+      if (h !== undefined) {
+        const G = dtS / (d.params.l ?? 0.1);
+        state[d.id] = {
+          il: h + G * (vAt(xv, d.id, 0) - vAt(xv, d.id, 1)),
+        };
+      }
+    }
+  }
+  const conducting: Record<string, boolean> = {};
+  for (const d of nonlin) {
+    const m = modes.get(d.id);
+    conducting[d.id] = m === "on" || m === "zb";
+  }
 
-  // 7) readings — main pair + per-terminal voltages for everyone
+  //7) readings — main pair + per-terminal voltages for everyone
   const readings: Record<string, Reading> = {};
   for (const d of devices) {
     const tv: number[] = [];
-    for (let t = 0; t < termCountOf(d); t++) tv.push(vAt(d.id, t));
+    for (let t = 0; t < termCountOf(d); t++) tv.push(vAt(xv, d.id, t));
     const dv = (tv[0] ?? 0) - (tv[1] ?? 0);
     readings[d.id] = { v: dv, i: 0, tv };
   }
   for (const s of sources) {
     const row = srcRow.get(s.id)!;
-    readings[s.id] = { v: emfOf(s), i: -x[row], tv: readings[s.id].tv };
+    const rint = internalR(s);
+    // terminal voltage droops under load: E + rint·x[row] (x[row] <0 when
+    // delivering, mirroring the i = −x[row] convention)
+    readings[s.id] = {
+      v: emfOf(s) + rint * xv[row],
+      i: -xv[row],
+      tv: readings[s.id].tv,
+    };
   }
   for (const vf of vfdDevs) {
     const row = vfdRow.get(vf.id)!;
-    readings[vf.id] = { v: 400 * ((vf.params.f ?? 50) / 50), i: -x[row], tv: readings[vf.id].tv };
+    readings[vf.id] = { v: 400 * ((vf.params.f ?? 50) / 50), i: -xv[row], tv: readings[vf.id].tv };
+  }
+  for (const d of nonlin) {
+    const r = readings[d.id];
+    r.i = xv[diodeRow.get(d.id)!]; // + = forward (anode → cathode)
   }
   for (const d of devices) {
+    if (d.type === "inductor") {
+      const r = readings[d.id];
+      const h = opt.hist?.[d.id]?.il;
+      r.i =
+        h !== undefined
+          ? h + (dtS / (d.params.l ?? 0.1)) * r.v
+          : r.v / 1e-3;
+      continue;
+    }
     const R = resistanceOf(d);
     if (R === null || isSource(d)) continue;
     const r = readings[d.id];
@@ -389,5 +572,5 @@ export function solveNodal(
     if (Object.is(r.i, -0)) r.i = 0;
     if (r.tv) r.tv = r.tv.map((t) => (Object.is(t, -0) ? 0 : t));
   }
-  return { ok: true, readings };
+  return { ok: true, readings, state, conducting };
 }

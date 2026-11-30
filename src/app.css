@@ -862,3 +862,17 @@ body {
   border-color: var(--color-danger, #c62828);
   color: var(--color-danger, #c62828);
 }
+
+/* E3 live-input tag on adjustable fields while the sim runs */
+.live-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  vertical-align: middle;
+}

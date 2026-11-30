@@ -787,6 +787,149 @@ function Body({
           <text x={0} y={-21} fontSize="7.5" textAnchor="middle" fill={C.dark} fontWeight="bold">µF</text>
         </g>
       );
+    case "diode":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-8} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+          <line x1={8} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-8} y={-7} width={16} height={14} rx={7} fill="url(#ps-dark)" stroke={C.black} strokeWidth="1.3" />
+            <path d="M -7 -4 L 7 -4" stroke={C.white} strokeWidth="1.2" opacity="0.3" />
+            <rect x={3.5} y={-6.4} width={3} height={12.8} rx={1.2} fill="#d8dce2" stroke={C.black} strokeWidth="0.8" />
+          </g>
+          <text x={-1} y={13} fontSize="6.5" textAnchor="middle" fill={C.dark} fontWeight="bold">D</text>
+        </g>
+      );
+    case "zener":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-8} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+          <line x1={8} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-8} y={-7} width={16} height={14} rx={7} fill="#e07a2f" stroke={C.black} strokeWidth="1.3" />
+            <path d="M -7 -4 L 7 -4" stroke={C.white} strokeWidth="1.2" opacity="0.4" />
+            <rect x={3.5} y={-6.4} width={3} height={12.8} rx={1.2} fill={C.black} />
+            <path d="M -4 -3 L -1 0 L -4 3 M -1 -3 L 2 0 L -1 3" stroke={C.black} strokeWidth="1.1" fill="none" />
+          </g>
+          <text x={0} y={13} fontSize="6" textAnchor="middle" fill={C.dark} fontWeight="bold">Z</text>
+        </g>
+      );
+    case "cap-polar":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-16} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+          <line x1={16} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-16} y={-10} width={32} height={20} rx={3} fill="#1f3a5f" stroke={C.black} strokeWidth="1.4" />
+            <path d="M -15 -7 L 15 -7" stroke={C.white} strokeWidth="1.2" opacity="0.35" />
+            <rect x={7} y={-10} width={6} height={20} fill="#c9d2dc" opacity="0.9" />
+            <text x={10} y={-1.5} fontSize="7" textAnchor="middle" fill={C.dark} fontWeight="bold">−</text>
+            <text x={10} y={6} fontSize="7" textAnchor="middle" fill={C.dark} fontWeight="bold">−</text>
+            <text x={-9} y={4} fontSize="10" textAnchor="middle" fill={C.white} fontWeight="bold">+</text>
+          </g>
+          <text x={-2} y={-13} fontSize="6.5" textAnchor="middle" fill={C.dark} fontWeight="bold">µF</text>
+        </g>
+      );
+    case "battery-9v":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-16} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+          <line x1={16} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+          <g filter="url(#ps-sh)">
+            <rect x={-16} y={-14} width={32} height={28} rx={3} fill="url(#ps-dark)" stroke={C.black} strokeWidth="1.5" />
+            <rect x={-16} y={-6} width={32} height={12} fill="#274060" stroke={C.black} strokeWidth="1" />
+            <circle cx={-5} cy={-17.5} r={4.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.1" />
+            <circle cx={5} cy={-17.5} r={4.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.1" />
+            <rect x={-7} y={-21} width={4} height={4} rx={1} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.8" />
+            <text x={0} y={2} fontSize="8.5" textAnchor="middle" fill={C.white} fontWeight="bold">9V</text>
+            <text x={-10} y={19} fontSize="8" textAnchor="middle" fill={C.green} fontWeight="bold">+</text>
+            <text x={11} y={19.5} fontSize="10" textAnchor="middle" fill={C.face}>−</text>
+          </g>
+        </g>
+      );
+    case "battery-aa":
+    case "battery-aaa":
+    case "battery-1.5v": {
+      const big = type === "battery-1.5v";
+      const h = big ? 20 : type === "battery-aaa" ? 13 : 16;
+      const tag = big ? "1.5 V" : type === "battery-aaa" ? "AAA" : "AA";
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-24} y={-h / 2 - 4} width={6} height={8} rx={2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.1" />
+            <rect x={-19} y={-h / 2} width={38} height={h} rx={h / 2.4} fill="#2e7d4f" stroke={C.black} strokeWidth="1.4" />
+            <rect x={13} y={-h / 2} width={6} height={h} rx={2} fill="#d8dce2" stroke={C.dark} strokeWidth="1" />
+            <path d={`M -16 ${-h / 2 + 3} L 12 ${-h / 2 + 3}`} stroke={C.white} strokeWidth="1.3" opacity="0.35" />
+            <text x={-3} y={3} fontSize={big ? 7.5 : 8.5} textAnchor="middle" fill={C.white} fontWeight="bold">{tag}</text>
+            <text x={-21} y={-h / 2 - 6.5} fontSize="7.5" textAnchor="middle" fill={C.green} fontWeight="bold">+</text>
+            <text x={21} y={4} fontSize="10" textAnchor="middle" fill={C.face}>−</text>
+          </g>
+        </g>
+      );
+    }
+    case "coin-cell":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-15} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <line x1={15} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <g filter="url(#ps-sh-s)">
+            <ellipse cx={0} cy={0} rx={15} ry={9.5} fill="#9aa2ab" stroke={C.dark} strokeWidth="1.4" />
+            <ellipse cx={0} cy={-1.5} rx={12} ry={7} fill="#c6ccd4" stroke={C.dark} strokeWidth="1" />
+            <path d="M -11 -3.5 L 11 -3.5" stroke={C.white} strokeWidth="1.2" opacity="0.7" />
+            <text x={0} y={6.5} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">CR2032</text>
+            <text x={-19} y={-6} fontSize="7.5" textAnchor="middle" fill={C.green} fontWeight="bold">+</text>
+          </g>
+        </g>
+      );
+    case "potato":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-15} y2={2} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <line x1={15} y1={0} x2={23} y2={2} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <g filter="url(#ps-sh)">
+            <path d="M -17 4 Q -19 -6 -8 -9 Q 2 -12 12 -7 Q 19 -3 16 6 Q 13 14 0 14 Q -14 14 -17 4 Z" fill="#c9a86a" stroke="#8a6d3f" strokeWidth="1.5" />
+            <ellipse cx={-6} cy={2} rx={2.4} ry={1.6} fill="#b08e58" opacity="0.8" />
+            <ellipse cx={7} cy={7} rx={2} ry={1.4} fill="#b08e58" opacity="0.8" />
+            <rect x={-7} y={-24} width={4.4} height={20} rx={1.5} fill="#b87333" stroke="#7c4a1e" strokeWidth="1.1" />
+            <rect x={3} y={-22} width={4.4} height={18} rx={1.5} fill="#9aa2ab" stroke={C.dark} strokeWidth="1.1" />
+            <text x={-9} y={-25.5} fontSize="5.5" textAnchor="middle" fill="#7c4a1e" fontWeight="bold">Cu</text>
+            <text x={11} y={-23.5} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">Zn</text>
+          </g>
+        </g>
+      );
+    case "lemon":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-16} y2={2} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <line x1={16} y1={0} x2={23} y2={2} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <g filter="url(#ps-sh)">
+            <ellipse cx={0} cy={4} rx={18} ry={11} fill="#eab308" stroke="#a16207" strokeWidth="1.5" />
+            <path d="M -18 4 Q -21 4 -20 1" stroke="#a16207" strokeWidth="2" fill="none" />
+            <path d="M 18 4 Q 21 4 20 1" stroke="#a16207" strokeWidth="2" fill="none" />
+            <path d="M -12 -1 Q 0 -5 12 -1" stroke={C.white} strokeWidth="1.3" opacity="0.5" fill="none" />
+            <rect x={-7} y={-22} width={4.4} height={20} rx={1.5} fill="#b87333" stroke="#7c4a1e" strokeWidth="1.1" />
+            <rect x={3} y={-20} width={4.4} height={18} rx={1.5} fill="#9aa2ab" stroke={C.dark} strokeWidth="1.1" />
+            <text x={-9} y={-23.5} fontSize="5.5" textAnchor="middle" fill="#7c4a1e" fontWeight="bold">Cu</text>
+            <text x={11} y={-21.5} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">Zn</text>
+          </g>
+        </g>
+      );
     case "inductor":
       return (
         <g>

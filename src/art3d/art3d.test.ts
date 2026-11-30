@@ -29,12 +29,22 @@ const dev = (
 describe("art3d models (§14)", () => {
   it("ships exactly the P1 flagship set", () => {
     expect([...MODELED_TYPES].sort()).toEqual([
+      "battery-1.5v",
+      "battery-9v",
+      "battery-aa",
+      "battery-aaa",
       "button",
+      "cap-polar",
+      "coin-cell",
       "contactor",
+      "diode",
       "lamp",
+      "lemon",
+      "potato",
       "resistor",
       "source",
       "terminal-block",
+      "zener",
     ]);
     expect(hasModel3d("resistor")).toBe(true);
     expect(hasModel3d("plc")).toBe(false);
