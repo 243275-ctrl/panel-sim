@@ -9,6 +9,7 @@ import {
 import { emptyIO, type PlcIO, type Program } from "../solver/ladder";
 import { scanPlc, simulate } from "../solver/solver";
 import { deviceRect, routeWire, terminalPos } from "../canvas/routing";
+import { kindOf } from "../data/library";
 import { compatWarning } from "./compat";
 
 export type ToolMode = "select" | "wire" | "place";
@@ -124,6 +125,7 @@ export interface State {
     color?: string;
     thickness?: number;
     wtype?: Wire["wtype"];
+    bends?: { x: number; y: number }[];
   };
   running: boolean;
   pressed: string[];
@@ -561,6 +563,7 @@ function base(state: State, a: Action): State {
       const db = state.devices.find((d) => d.id === a.dev);
       let bends = first.bends ?? [];
       let warn: string | null = null;
+      let color: string | null = null;
       if (da && db) {
         const pa = terminalPos(da, first.term);
         const pb = terminalPos(db, a.term);
@@ -577,12 +580,22 @@ function base(state: State, a: Action): State {
           { dev: first.dev, term: first.term },
           { dev: a.dev, term: a.term },
         );
+        // auto-colour from terminal kinds (G4 rule table; user can override)
+        const kA = kindOf(da.type, first.term);
+        const kB = kindOf(db.type, a.term);
+        color =
+          kA === "pwr+" || kB === "pwr+"
+            ? "#d64545"
+            : kA === "gnd" || kB === "gnd"
+              ? "#2d3339"
+              : null;
       }
       const wire: Wire = {
         id: uid("w"),
         a: { dev: first.dev, term: first.term },
         b: { dev: a.dev, term: a.term },
         ...(bends.length ? { bends } : {}),
+        ...(color ? { color } : {}),
       };
       return {
         ...state,
@@ -641,6 +654,7 @@ function base(state: State, a: Action): State {
           color: src.color,
           thickness: src.thickness,
           wtype: src.wtype,
+          bends: src.bends,
         },
       };
     }
@@ -656,6 +670,7 @@ function base(state: State, a: Action): State {
                 color: src.color,
                 thickness: src.thickness ?? w.thickness,
                 wtype: src.wtype ?? w.wtype,
+                bends: src.bends,
               }
             : w,
         ),

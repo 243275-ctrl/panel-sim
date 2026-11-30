@@ -311,3 +311,77 @@ describe("smart routing + compatibility on create", () => {
     expect(s.notice).toBeNull();
   });
 });
+
+describe("auto-colour on create + clipboard bends (G4/G9)", () => {
+  const dev = (id: string, type: Device["type"], x: number, y: number) => ({
+    id,
+    type,
+    name: id,
+    x,
+    y,
+    params: {},
+  });
+  const withDevs = (devices: Device[]) => ({ ...initial, devices });
+
+  it("colours new wires from terminal kinds: supply red, ground black, signal default", () => {
+    const base = withDevs([
+      dev("V1", "source", 0, 0),
+      dev("H1", "lamp", 120, 0),
+      dev("S1", "relay", 240, 0),
+    ]);
+    // source + → lamp X1: touches a live supply terminal → red
+    let s = run(
+      [
+        { t: "wireClick", dev: "V1", term: 0 },
+        { t: "wireClick", dev: "H1", term: 0 },
+      ],
+      base,
+    );
+    expect(s.wires[0].color).toBe("#d64545");
+    // lamp X2 → source −: touches ground → black
+    s = run(
+      [
+        { t: "wireClick", dev: "H1", term: 1 },
+        { t: "wireClick", dev: "V1", term: 1 },
+      ],
+      s,
+    );
+    expect(s.wires[1].color).toBe("#2d3339");
+    // relay → lamp: plain signal → no colour (default)
+    s = run(
+      [
+        { t: "wireClick", dev: "S1", term: 0 },
+        { t: "wireClick", dev: "H1", term: 0 },
+      ],
+      s,
+    );
+    expect(s.wires[2].color).toBeUndefined();
+  });
+
+  it("copy/paste carries bends along with the style", () => {
+    const base = withDevs([
+      dev("V1", "source", 0, 0),
+      dev("H1", "lamp", 120, 0),
+    ]);
+    let s = run(
+      [
+        { t: "wireClick", dev: "V1", term: 0 },
+        { t: "wireClick", dev: "H1", term: 0 },
+      ],
+      base,
+    );
+    const bends = [
+      { x: 30, y: 40 },
+      { x: 70, y: 40 },
+    ];
+    s = reducer(s, { t: "wireBends", id: s.wires[0].id, bends });
+    s = reducer(s, { t: "wireCopy", id: s.wires[0].id });
+    expect(s.wireClipboard?.bends).toEqual(bends);
+    // second wire, then paste the full style+bends onto it
+    s = reducer(s, { t: "wireClick", dev: "V1", term: 1 });
+    s = reducer(s, { t: "wireClick", dev: "H1", term: 1 });
+    s = reducer(s, { t: "wirePaste", id: s.wires[1].id });
+    expect(s.wires[1].bends).toEqual(bends);
+    expect(s.wires[1].color).toBe(s.wireClipboard?.color);
+  });
+});

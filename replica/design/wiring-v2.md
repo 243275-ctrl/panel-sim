@@ -1,6 +1,6 @@
 # Wiring System v2 — Tinkercad-grade (analysis + plan)
 
-Date: 2026-11-24 · Status: **analysis → awaiting scope answers**
+Date: 2026-11-24 · Status: **DELIVERED — P1–P4 shipped, G1–G10 closed**\n(scope: webgl3d / smart / warn; commits `42911a6` + `6ecc056` + gap-close commit)
 Prompt source: user (8-section Tinkercad wiring spec). Rule: inspect first,
 preserve existing systems, implement integrated (not cosmetic).
 

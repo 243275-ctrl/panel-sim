@@ -3,6 +3,9 @@
 // `sim` marks what the solver understands today (grows with M2/M3/M4).
 import type { DeviceType } from "../state/store";
 
+/** terminal electrical kind — drives auto-colour (G4) and compat hints */
+export type TermKind = "pwr+" | "gnd" | "sig";
+
 export interface LibItem {
   type: DeviceType;
   label: string;
@@ -12,17 +15,19 @@ export interface LibItem {
   sim: boolean;
   /** terminal labels indexed by terminal number (most devices: 2) */
   terms: string[];
+  /** optional terminal kinds aligned with terms — auto-colour + compat */
+  kinds?: TermKind[];
 }
 
 export const LIBRARY: LibItem[] = [
   // ---- Power ----
-  { type: "source", label: "DC source", meta: "24 V control supply", category: "Power", prefix: "V", sim: true, terms: ["+", "−"] },
-  { type: "ac-source", label: "AC source", meta: "single-phase supply", category: "Power", prefix: "U", sim: true, terms: ["L", "N"] },
-  { type: "ground", label: "Ground", meta: "PE reference", category: "Power", prefix: "PE", sim: true, terms: ["PE", "—"] },
+  { type: "source", label: "DC source", meta: "24 V control supply", category: "Power", prefix: "V", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "ac-source", label: "AC source", meta: "single-phase supply", category: "Power", prefix: "U", sim: true, terms: ["L", "N"], kinds: ["pwr+", "gnd"] },
+  { type: "ground", label: "Ground", meta: "PE reference", category: "Power", prefix: "PE", sim: true, terms: ["PE", "—"], kinds: ["gnd", "gnd"] },
   { type: "transformer-1p", label: "Transformer 1-phase", meta: "control transformer", category: "Power", prefix: "TC", sim: false, terms: ["H1", "H2"] },
   { type: "transformer-3p", label: "Transformer 3-phase", meta: "power transformer", category: "Power", prefix: "TM", sim: false, terms: ["H1", "H2"] },
-  { type: "battery", label: "Battery", meta: "DC backup", category: "Power", prefix: "BT", sim: true, terms: ["+", "−"] },
-  { type: "generator", label: "Generator set", meta: "genset", category: "Power", prefix: "GEN", sim: true, terms: ["L1", "L2"] },
+  { type: "battery", label: "Battery", meta: "DC backup", category: "Power", prefix: "BT", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "generator", label: "Generator set", meta: "genset", category: "Power", prefix: "GEN", sim: true, terms: ["L1", "L2"], kinds: ["pwr+", "pwr+"] },
   // ---- Controls ----
   { type: "button", label: "Push button, NO", meta: "momentary, starts", category: "Controls", prefix: "S", sim: true, terms: ["1", "2"] },
   { type: "button-nc", label: "Push button, NC", meta: "momentary, stops", category: "Controls", prefix: "S", sim: true, terms: ["1", "2"] },
@@ -48,7 +53,7 @@ export const LIBRARY: LibItem[] = [
   { type: "breaker-3p", label: "Breaker 3P", meta: "three-pole MCB", category: "Protection", prefix: "QF", sim: true, terms: ["1", "2"] },
   { type: "mccb", label: "Breaker MCCB", meta: "molded case, adjustable", category: "Protection", prefix: "QF", sim: true, terms: ["1", "2"] },
   { type: "overload", label: "Overload relay", meta: "motor protection", category: "Protection", prefix: "FR", sim: true, terms: ["95", "96"] },
-  { type: "surge", label: "Surge protector", meta: "SPD type 2", category: "Protection", prefix: "FSP", sim: true, terms: ["L", "PE"] },
+  { type: "surge", label: "Surge protector", meta: "SPD type 2", category: "Protection", prefix: "FSP", sim: true, terms: ["L", "PE"], kinds: ["pwr+", "gnd"] },
   { type: "rccb", label: "Residual current device", meta: "30 mA RCCB", category: "Protection", prefix: "QF", sim: true, terms: ["1", "2"] },
   // ---- Passives ----
   { type: "resistor", label: "Resistor", meta: "load / divider", category: "Passives", prefix: "R", sim: true, terms: ["1", "2"] },
@@ -59,25 +64,25 @@ export const LIBRARY: LibItem[] = [
   // ---- Motors ----
   { type: "motor", label: "Motor, 3-phase", meta: "6/9/12-lead induction", category: "Motors", prefix: "M", sim: false, terms: ["U1", "W1"] },
   { type: "motor-1ph", label: "Motor, 1-phase", meta: "with capacitor", category: "Motors", prefix: "M", sim: false, terms: ["U", "Z"] },
-  { type: "motor-dc", label: "Motor, DC", meta: "shunt wound", category: "Motors", prefix: "MD", sim: false, terms: ["+", "−"] },
+  { type: "motor-dc", label: "Motor, DC", meta: "shunt wound", category: "Motors", prefix: "MD", sim: false, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
   // ---- Drives ----
   { type: "vfd", label: "Frequency inverter", meta: "VFD with keypad", category: "Drives", prefix: "U", sim: true, terms: ["U", "W", "L", "N", "DI1", "COM"] },
   { type: "servo-drive", label: "Servo drive", meta: "motion axis", category: "Drives", prefix: "SV", sim: false, terms: ["L1", "L2"] },
   // ---- Instruments ----
   { type: "multimeter", label: "Multimeter", meta: "V / A / Ω", category: "Instruments", prefix: "TQ", sim: true, terms: ["COM", "VΩ"] },
   { type: "clamp", label: "Clamp meter", meta: "non-contact current", category: "Instruments", prefix: "TQ", sim: true, terms: ["IN", "OUT"] },
-  { type: "voltmeter", label: "Voltmeter", meta: "panel mount", category: "Instruments", prefix: "PV", sim: true, terms: ["+", "−"] },
-  { type: "ammeter", label: "Ammeter", meta: "panel mount", category: "Instruments", prefix: "PA", sim: true, terms: ["+", "−"] },
+  { type: "voltmeter", label: "Voltmeter", meta: "panel mount", category: "Instruments", prefix: "PV", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "ammeter", label: "Ammeter", meta: "panel mount", category: "Instruments", prefix: "PA", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
   // ---- Sensors ----
-  { type: "pt100", label: "Temperature probe Pt100", meta: "RTD with transmitter", category: "Sensors", prefix: "TT", sim: false, terms: ["+", "−"] },
-  { type: "pressure-sensor", label: "Pressure sensor", meta: "4–20 mA", category: "Sensors", prefix: "PT", sim: false, terms: ["+", "−"] },
+  { type: "pt100", label: "Temperature probe Pt100", meta: "RTD with transmitter", category: "Sensors", prefix: "TT", sim: false, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "pressure-sensor", label: "Pressure sensor", meta: "4–20 mA", category: "Sensors", prefix: "PT", sim: false, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
   { type: "proximity-sensor", label: "Proximity switch", meta: "inductive NO", category: "Sensors", prefix: "SQ", sim: false, terms: ["BN", "BU"] },
   { type: "photo-sensor", label: "Photoelectric sensor", meta: "through-beam", category: "Sensors", prefix: "B", sim: false, terms: ["BN", "BU"] },
   { type: "level-sensor", label: "Level switch", meta: "float type", category: "Sensors", prefix: "LG", sim: false, terms: ["1", "2"] },
   // ---- Automation ----
   { type: "plc", label: "Compact PLC", meta: "ladder controller", category: "Automation", prefix: "PLC", sim: true, terms: ["L+", "M", "I0.0", "I0.1", "I0.2", "I0.3", "Q0.0", "Q0.1", "Q0.2", "Q0.3"] },
   { type: "plc-expansion", label: "PLC expansion", meta: "I/O module", category: "Automation", prefix: "EX", sim: false, terms: ["L", "N"] },
-  { type: "analog-module", label: "Analog module", meta: "0–10 V / 4–20 mA", category: "Automation", prefix: "AM", sim: false, terms: ["+", "−"] },
+  { type: "analog-module", label: "Analog module", meta: "0–10 V / 4–20 mA", category: "Automation", prefix: "AM", sim: false, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
   // ---- Connection ----
   { type: "terminal-block", label: "Terminal block", meta: "feed-through", category: "Connection", prefix: "XT", sim: true, terms: ["1", "2"] },
   { type: "junction-box", label: "Junction box", meta: "4-way connection", category: "Connection", prefix: "JX", sim: true, terms: ["1", "2"] },
@@ -86,8 +91,8 @@ export const LIBRARY: LibItem[] = [
   { type: "three-phase-supply", label: "Three-phase supply", meta: "400 V line-to-line", category: "Power", prefix: "PS", sim: false, terms: ["L1", "L2"] },
   { type: "digital-input", label: "Digital input", meta: "24 V discrete in", category: "Automation", prefix: "DI", sim: false, terms: ["L", "N"] },
   { type: "digital-output", label: "Digital output", meta: "24 V discrete out", category: "Automation", prefix: "DO", sim: false, terms: ["L", "N"] },
-  { type: "analog-input", label: "Analog input", meta: "0–10 V / 4–20 mA in", category: "Automation", prefix: "AI", sim: false, terms: ["+", "−"] },
-  { type: "analog-output", label: "Analog output", meta: "0–10 V / 4–20 mA out", category: "Automation", prefix: "AO", sim: false, terms: ["+", "−"] },
+  { type: "analog-input", label: "Analog input", meta: "0–10 V / 4–20 mA in", category: "Automation", prefix: "AI", sim: false, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
+  { type: "analog-output", label: "Analog output", meta: "0–10 V / 4–20 mA out", category: "Automation", prefix: "AO", sim: false, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
   { type: "stone-sensor", label: "Stone sensor", meta: "presence detection", category: "Sensors", prefix: "SC", sim: false, terms: ["1", "2"] },
   { type: "water-flow-sensor", label: "Water flow sensor", meta: "flow monitoring", category: "Sensors", prefix: "FS", sim: false, terms: ["1", "2"] },
   { type: "thickness-sensor", label: "Thickness sensor", meta: "thickness measurement", category: "Sensors", prefix: "TS", sim: false, terms: ["1", "2"] },
@@ -108,19 +113,30 @@ export const CATEGORIES = [
   "Connection",
 ];
 
-const META: Record<string, { short: string; prefix: string; terms: string[] }> =
-  Object.fromEntries(
-    LIBRARY.map((l) => [
-      l.type,
-      { short: l.label.split(",")[0], prefix: l.prefix, terms: l.terms },
-    ]),
-  );
+type TypeMeta = { short: string; prefix: string; terms: string[]; kinds?: TermKind[] };
 
-export const TYPE_META: Record<string, { short: string; prefix: string; terms: string[] }> = META;
+const META: Record<string, TypeMeta> = Object.fromEntries(
+  LIBRARY.map((l) => [
+    l.type,
+    {
+      short: l.label.split(",")[0],
+      prefix: l.prefix,
+      terms: l.terms,
+      ...(l.kinds ? { kinds: l.kinds } : {}),
+    },
+  ]),
+);
+
+export const TYPE_META: Record<string, TypeMeta> = META;
 
 /** terminal labels for a device type (always an array, length = terminal count) */
 export function termsOf(type: string): string[] {
   return TYPE_META[type]?.terms ?? ["1", "2"];
+}
+
+/** terminal kind for auto-colour: pwr+ (live supply), gnd, or sig (default) */
+export function kindOf(type: string, term: number): TermKind {
+  return TYPE_META[type]?.kinds?.[term] ?? "sig";
 }
 
 /** how many terminals a type exposes (2 for almost everything) */

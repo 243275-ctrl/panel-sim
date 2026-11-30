@@ -9,7 +9,7 @@ import {
 import { termsOf, TYPE_META, termCount } from "../data/library";
 import { DeviceArt } from "../art/Pictorial";
 import { simulate } from "../solver/solver";
-import { terminalPos, wirePath, type Pt } from "./routing";
+import { deviceRect, routeWire, terminalPos, wirePath, type Pt } from "./routing";
 import { WireGL, type GlWire } from "./WireGL";
 
 const SNAP = 20;
@@ -324,14 +324,16 @@ export function Canvas() {
     live: v.isLive,
     sel: v.isSel,
   }));
-  const glPreview: Pt[] | null =
-    fromPos && mouse
-      ? [
-          fromPos,
-          ...(s.wireFrom?.bends ?? []),
-          { x: snap(mouse.x), y: snap(mouse.y) },
-        ]
-      : null;
+  const glPreview: Pt[] | null = (() => {
+    if (!fromPos || !mouse) return null;
+    const pt = { x: snap(mouse.x), y: snap(mouse.y) };
+    const manual = s.wireFrom?.bends ?? [];
+    if (manual.length) return [fromPos, ...manual, pt];
+    // same smart router as create: the rubber band never cuts through a body
+    const obstacles = s.devices.map(deviceRect);
+    const others = wireViews.map((v) => v.pts);
+    return [fromPos, ...routeWire(fromPos, pt, obstacles, others), pt];
+  })();
 
   return (
     <div className="canvas-wrap">
