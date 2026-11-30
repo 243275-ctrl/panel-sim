@@ -90,6 +90,8 @@ export interface Wire {
   id: string;
   a: { dev: string; term: number };
   b: { dev: string; term: number };
+  /** optional Tinkercad-style colour (hex #rrggbb) */
+  color?: string;
 }
 
 export type Selection = { kind: "d" | "w"; id: string } | null;
@@ -132,6 +134,8 @@ export type Action =
   | { t: "place"; id: string; x: number; y: number }
   | { t: "select"; sel: Selection }
   | { t: "wireClick"; dev: string; term: number }
+  | { t: "wireCancel" }
+  | { t: "wireColor"; id: string; color: string | null }
   | { t: "deleteSel" }
   | { t: "run" }
   | { t: "stop" }
@@ -392,7 +396,7 @@ export function flasherTemplate() {
   return { devices, wires, program };
 }
 
-const initial: State = {
+export const initial: State = {
   started: false,
   projectName: "Untitled",
   devices: [],
@@ -541,6 +545,15 @@ function base(state: State, a: Action): State {
       };
       return { ...state, wires: [...state.wires, wire], wireFrom: null };
     }
+    case "wireCancel":
+      return { ...state, wireFrom: null };
+    case "wireColor":
+      return {
+        ...state,
+        wires: state.wires.map((w) =>
+          w.id === a.id ? { ...w, color: a.color ?? undefined } : w,
+        ),
+      };
     case "deleteSel": {
       if (!state.selection) return state;
       if (state.selection.kind === "d") {

@@ -376,6 +376,10 @@ body {
   fill: var(--color-bg);
   stroke: var(--color-text);
   stroke-width: 2;
+  transition: stroke 0.12s ease;
+}
+.canvas.tool-select .term:hover {
+  stroke: var(--color-accent);
 }
 .term.hot {
   stroke: var(--color-accent);
@@ -383,6 +387,43 @@ body {
 .term.on {
   fill: var(--color-accent);
   stroke: var(--color-accent);
+}
+.swatches {
+  display: flex;
+  gap: 6px;
+}
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  padding: 0;
+}
+.swatch:hover {
+  border-color: var(--color-text-muted);
+}
+.swatch.on {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.25);
+}
+.swatch.auto {
+  background: linear-gradient(135deg, var(--color-text) 50%, var(--color-bg) 50%);
+}
+.swatch.c-red {
+  background: #d64545;
+}
+.swatch.c-blue {
+  background: #2b6cb0;
+}
+.swatch.c-green {
+  background: #2f9e5f;
+}
+.swatch.c-amber {
+  background: #e8a33d;
+}
+.swatch.c-black {
+  background: #2d3339;
 }
 .sel-ring {
   fill: rgba(47, 91, 234, 0.08);

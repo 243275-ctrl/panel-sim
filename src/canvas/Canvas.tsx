@@ -65,6 +65,40 @@ export function Canvas() {
     null,
   );
   const suppressClick = useRef(false);
+  /** active terminal gesture: set on terminal pointer-down, resolved on pointer-up */
+  const draftRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+
+  // resolve a terminal drag gesture on pointer-up (Tinkercad-style: press a
+  // terminal, drag, release on the target terminal; a plain click stays armed)
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const draft = draftRef.current;
+      if (
+        draft &&
+        Math.abs(e.clientX - draft.x) + Math.abs(e.clientY - draft.y) > 6
+      )
+        draft.moved = true;
+    };
+    const up = (e: PointerEvent) => {
+      const draft = draftRef.current;
+      if (!draft) return;
+      draftRef.current = null;
+      if (!draft.moved) return; // click-click: keep the draft armed
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const term = el?.closest?.("[data-dev]") as SVGElement | null;
+      const dev = term?.getAttribute("data-dev");
+      const tn = term?.getAttribute("data-term");
+      if (dev && tn !== null && tn !== undefined)
+        dispatch({ t: "wireClick", dev, term: Number(tn) });
+      else dispatch({ t: "wireCancel" });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+  }, [dispatch]);
 
   const sim = simulate(s.devices, s.wires, s.pressed, s.running, {
     plcOut: s.plc.outputs,
@@ -198,9 +232,14 @@ export function Canvas() {
       dispatch({ t: "press", id: d.id });
   };
 
-  const onTerminalClick = (e: React.MouseEvent, d: Device, term: number) => {
+  const onTerminalPointerDown = (
+    e: React.PointerEvent,
+    d: Device,
+    term: number,
+  ) => {
     e.stopPropagation();
-    if (s.tool !== "wire") return;
+    if (s.tool === "place") return;
+    draftRef.current = { x: e.clientX, y: e.clientY, moved: false };
     dispatch({ t: "wireClick", dev: d.id, term });
   };
 
@@ -330,15 +369,23 @@ export function Canvas() {
                   x2={pb.x}
                   y2={pb.y}
                   className={isLive ? "wire hot" : "wire"}
-                  stroke={isSel ? "var(--color-accent)" : undefined}
+                  style={
+                    isLive
+                      ? undefined // CSS .wire.hot owns the live look
+                      : isSel
+                        ? { stroke: "var(--color-accent)" }
+                        : w.color
+                          ? { stroke: w.color }
+                          : undefined
+                  }
                   pointerEvents="none"
                 />
               </g>
             );
           })}
 
-          {/* wire preview */}
-          {s.tool === "wire" && fromPos && mouse && (
+          {/* wire preview — shows whenever a draft is armed (any tool) */}
+          {fromPos && mouse && (
             <line
               x1={fromPos.x}
               y1={fromPos.y}
@@ -376,7 +423,7 @@ export function Canvas() {
               wireFromHere={s.wireFrom?.dev === d.id ? s.wireFrom.term : null}
               k={view.k}
               onPointerDown={onDevicePointerDown}
-              onTerminalClick={onTerminalClick}
+              onTerminalPointerDown={onTerminalPointerDown}
             />
           ))}
 
@@ -465,7 +512,7 @@ function DeviceG(props: {
   wireFromHere: number | null;
   k: number;
   onPointerDown: (e: React.PointerEvent, d: Device) => void;
-  onTerminalClick: (e: React.MouseEvent, d: Device, term: number) => void;
+  onTerminalPointerDown: (e: React.PointerEvent, d: Device, term: number) => void;
 }) {
   const { d, lit, readout, readings, io, selected, wireMode, wireFromHere, k } = props;
   const rot = d.rot ?? 0;
@@ -503,16 +550,18 @@ function DeviceG(props: {
             <circle
               className={`term ${wireMode ? "hot" : ""} ${wireFromHere === t ? "on" : ""}`}
               r={(wireMode ? 7 : 5) / Math.max(0.6, k)}
-              onClick={(e) => props.onTerminalClick(e, d, t)}
-              style={{ cursor: wireMode ? "crosshair" : "default" }}
+              data-dev={d.id}
+              data-term={t}
+              onPointerDown={(e) => props.onTerminalPointerDown(e, d, t)}
+              style={{ cursor: wireMode ? "crosshair" : "pointer" }}
             />
-            {wireMode && (
-              <circle
-                r={16 / Math.max(0.6, k)}
-                fill="transparent"
-                onClick={(e) => props.onTerminalClick(e, d, t)}
-              />
-            )}
+            <circle
+              r={(wireMode ? 16 : 11) / Math.max(0.6, k)}
+              fill="transparent"
+              data-dev={d.id}
+              data-term={t}
+              onPointerDown={(e) => props.onTerminalPointerDown(e, d, t)}
+            />
           </g>
         );
       })}

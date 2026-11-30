@@ -218,6 +218,11 @@ export function parseAndValidate(text: string): ParseResult {
       if (end.term >= max)
         errors.push(`${at}: terminal ${end.term} out of range for "${end.dev}" (has ${max})`);
     }
+    if (
+      w?.color !== undefined &&
+      (typeof w.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(w.color))
+    )
+      errors.push(`${at}: color must be a #rrggbb hex string`);
   }
   const program = validateProgram(d.program, errors);
   if (errors.length) return { ok: false, errors };

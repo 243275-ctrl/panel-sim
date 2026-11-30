@@ -728,6 +728,29 @@ export function PropertiesPanel() {
                 {wireSel.b.dev}:{wireSel.b.term === 0 ? "1" : "2"}
               </div>
             </div>
+            <div className="field">
+              <span className="ro">Color</span>
+              <div className="swatches" role="group" aria-label="Wire color">
+                {[
+                  { v: null, label: "Default", cls: "auto" },
+                  { v: "#d64545", label: "Red", cls: "c-red" },
+                  { v: "#2b6cb0", label: "Blue", cls: "c-blue" },
+                  { v: "#2f9e5f", label: "Green", cls: "c-green" },
+                  { v: "#e8a33d", label: "Amber", cls: "c-amber" },
+                  { v: "#2d3339", label: "Black", cls: "c-black" },
+                ].map((c) => (
+                  <button
+                    key={c.label}
+                    className={`swatch ${c.cls} ${(wireSel.color ?? null) === c.v ? "on" : ""}`}
+                    title={c.label}
+                    aria-label={`Wire color ${c.label}`}
+                    onClick={() =>
+                      dispatch({ t: "wireColor", id: wireSel.id, color: c.v })
+                    }
+                  />
+                ))}
+              </div>
+            </div>
             <p className="hint-text">Press Delete to remove this wire.</p>
           </>
         )}
