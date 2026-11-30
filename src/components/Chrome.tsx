@@ -752,6 +752,10 @@ export function PropertiesPanel() {
               </div>
             </div>
             <p className="hint-text">Press Delete to remove this wire.</p>
+            <p className="hint-text">
+              Click the canvas while wiring to add a bend · drag a bend handle
+              to move it · double-click a bend to remove it.
+            </p>
           </>
         )}
       </div>

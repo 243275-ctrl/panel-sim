@@ -53,6 +53,16 @@ export function terminalPos(d: Device, term: number) {
   return { x: d.x + rx, y: d.y + ry };
 }
 
+/** SVG path for a wire: straight by default, polyline through user bends */
+export function wirePath(
+  pa: { x: number; y: number },
+  pb: { x: number; y: number },
+  bends?: { x: number; y: number }[],
+): string {
+  const pts = [pa, ...(bends ?? []), pb];
+  return pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+}
+
 export function Canvas() {
   const s = useApp();
   const dispatch = useDispatchApp();
@@ -99,6 +109,42 @@ export function Canvas() {
       window.removeEventListener("pointerup", up);
     };
   }, [dispatch]);
+
+  // drag a selected wire's bend handle: live preview via state, one undo entry on drop
+  const [vdrag, setVdrag] = useState<{
+    id: string;
+    idx: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const vdragRef = useRef(vdrag);
+  vdragRef.current = vdrag;
+  useEffect(() => {
+    if (!vdrag) return;
+    const move = (e: PointerEvent) => {
+      const p = toLocal(e.clientX, e.clientY);
+      setVdrag((v) => (v ? { ...v, x: p.x, y: p.y } : v));
+    };
+    const up = () => {
+      const v = vdragRef.current;
+      setVdrag(null);
+      if (!v) return;
+      const w = s.wires.find((w) => w.id === v.id);
+      if (!w?.bends) return;
+      const orig = w.bends[v.idx];
+      if (!orig || (orig.x === v.x && orig.y === v.y)) return; // plain click: no-op
+      const bends = w.bends.map((b, i) =>
+        i === v.idx ? { x: v.x, y: v.y } : b,
+      );
+      dispatch({ t: "wireBends", id: v.id, bends });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+  }, [vdrag, s.wires, dispatch]);
 
   const sim = simulate(s.devices, s.wires, s.pressed, s.running, {
     plcOut: s.plc.outputs,
@@ -215,12 +261,22 @@ export function Canvas() {
     const target = e.target as SVGElement;
     if (e.target !== e.currentTarget && !target.dataset?.bg) return;
     const p = toLocal(e.clientX, e.clientY);
+    if (s.wireFrom) {
+      // armed: a plain click drops a bend point into the draft
+      dispatch({ t: "wireBend", x: p.x, y: p.y });
+      return;
+    }
     if (s.tool === "place" && s.placeType) {
       dispatch({ t: "place", id: "x", x: snap(p.x), y: snap(p.y) });
     } else if (s.tool === "select") {
       dispatch({ t: "select", sel: null });
-    } else if (s.tool === "wire" && s.wireFrom) {
-      dispatch({ t: "tool", tool: "select" });
+    }
+  };
+
+  const onSurfaceContextMenu = (e: React.MouseEvent) => {
+    if (s.wireFrom) {
+      e.preventDefault();
+      dispatch({ t: "wireCancel" });
     }
   };
 
@@ -270,6 +326,7 @@ export function Canvas() {
         onPointerMove={onSurfacePointerMove}
         onPointerUp={onSurfacePointerUp}
         onPointerLeave={() => setMouse(null)}
+        onContextMenu={onSurfaceContextMenu}
       >
         <defs>
           <pattern
@@ -347,15 +404,20 @@ export function Canvas() {
             const isLive = s.running && sim.live.has(w.id);
             const isSel =
               s.selection?.kind === "w" && s.selection.id === w.id;
+            const bendsEff = (w.bends ?? []).map((b, i) =>
+              vdrag && vdrag.id === w.id && vdrag.idx === i
+                ? { x: vdrag.x, y: vdrag.y }
+                : b,
+            );
+            const d = wirePath(pa, pb, w.bends ? bendsEff : undefined);
+            const pts = [pa, ...bendsEff, pb];
             return (
               <g key={w.id}>
-                <line
-                  x1={pa.x}
-                  y1={pa.y}
-                  x2={pb.x}
-                  y2={pb.y}
+                <path
+                  d={d}
                   stroke="transparent"
                   strokeWidth={14 / view.k}
+                  fill="none"
                   style={{ cursor: "pointer" }}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -363,11 +425,8 @@ export function Canvas() {
                       dispatch({ t: "select", sel: { kind: "w", id: w.id } });
                   }}
                 />
-                <line
-                  x1={pa.x}
-                  y1={pa.y}
-                  x2={pb.x}
-                  y2={pb.y}
+                <path
+                  d={d}
                   className={isLive ? "wire hot" : "wire"}
                   style={
                     isLive
@@ -380,21 +439,83 @@ export function Canvas() {
                   }
                   pointerEvents="none"
                 />
+                {isSel &&
+                  bendsEff.map((b, i) => (
+                    <circle
+                      key={`v${i}`}
+                      cx={b.x}
+                      cy={b.y}
+                      r={5 / Math.max(0.6, view.k)}
+                      fill="var(--color-accent)"
+                      stroke="#fff"
+                      strokeWidth={1.5}
+                      style={{ cursor: "move", pointerEvents: "all" }}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setVdrag({ id: w.id, idx: i, x: b.x, y: b.y });
+                      }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        dispatch({
+                          t: "wireBends",
+                          id: w.id,
+                          bends: (w.bends ?? []).filter((_, j) => j !== i),
+                        });
+                      }}
+                    />
+                  ))}
+                {isSel &&
+                  pts.slice(0, -1).map((p0, seg) => {
+                    const p1 = pts[seg + 1];
+                    const mx = (p0.x + p1.x) / 2;
+                    const my = (p0.y + p1.y) / 2;
+                    return (
+                      <circle
+                        key={`m${seg}`}
+                        cx={mx}
+                        cy={my}
+                        r={4 / Math.max(0.6, view.k)}
+                        fill="var(--color-bg)"
+                        stroke="var(--color-text)"
+                        strokeWidth={1.5}
+                        opacity={0.75}
+                        style={{ cursor: "copy", pointerEvents: "all" }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const bends = [...(w.bends ?? [])];
+                          bends.splice(seg, 0, { x: mx, y: my });
+                          dispatch({ t: "wireBends", id: w.id, bends });
+                        }}
+                      />
+                    );
+                  })}
               </g>
             );
           })}
 
           {/* wire preview — shows whenever a draft is armed (any tool) */}
           {fromPos && mouse && (
-            <line
-              x1={fromPos.x}
-              y1={fromPos.y}
-              x2={snap(mouse.x)}
-              y2={snap(mouse.y)}
+            <path
+              d={wirePath(
+                fromPos,
+                { x: snap(mouse.x), y: snap(mouse.y) },
+                s.wireFrom?.bends,
+              )}
               className="wire preview"
               pointerEvents="none"
             />
           )}
+          {(s.wireFrom?.bends ?? []).map((b, i) => (
+            <circle
+              key={`b${i}`}
+              cx={b.x}
+              cy={b.y}
+              r={4 / Math.max(0.6, view.k)}
+              fill="var(--color-accent)"
+              pointerEvents="none"
+            />
+          ))}
 
           {/* devices */}
           {s.devices.map((d) => (

@@ -223,6 +223,20 @@ export function parseAndValidate(text: string): ParseResult {
       (typeof w.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(w.color))
     )
       errors.push(`${at}: color must be a #rrggbb hex string`);
+    if (w?.bends !== undefined) {
+      if (!Array.isArray(w.bends) || w.bends.length > 64)
+        errors.push(`${at}: bends must be an array of up to 64 points`);
+      else
+        for (const [j, p] of w.bends.entries())
+          if (
+            !p ||
+            typeof p.x !== "number" ||
+            typeof p.y !== "number" ||
+            !Number.isFinite(p.x) ||
+            !Number.isFinite(p.y)
+          )
+            errors.push(`${at}: bends[${j}] must be finite x/y numbers`);
+    }
   }
   const program = validateProgram(d.program, errors);
   if (errors.length) return { ok: false, errors };

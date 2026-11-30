@@ -92,6 +92,8 @@ export interface Wire {
   b: { dev: string; term: number };
   /** optional Tinkercad-style colour (hex #rrggbb) */
   color?: string;
+  /** user-placed bend points in canvas coords; absent = straight wire */
+  bends?: { x: number; y: number }[];
 }
 
 export type Selection = { kind: "d" | "w"; id: string } | null;
@@ -111,7 +113,7 @@ export interface State {
   tool: ToolMode;
   placeType: DeviceType | null;
   selection: Selection;
-  wireFrom: { dev: string; term: number } | null;
+  wireFrom: { dev: string; term: number; bends?: { x: number; y: number }[] } | null;
   running: boolean;
   pressed: string[];
   notice: string | null;
@@ -136,6 +138,8 @@ export type Action =
   | { t: "wireClick"; dev: string; term: number }
   | { t: "wireCancel" }
   | { t: "wireColor"; id: string; color: string | null }
+  | { t: "wireBend"; x: number; y: number }
+  | { t: "wireBends"; id: string; bends: { x: number; y: number }[] }
   | { t: "deleteSel" }
   | { t: "run" }
   | { t: "stop" }
@@ -542,6 +546,7 @@ function base(state: State, a: Action): State {
         id: uid("w"),
         a: first,
         b: { dev: a.dev, term: a.term },
+        ...(first.bends?.length ? { bends: first.bends } : {}),
       };
       return { ...state, wires: [...state.wires, wire], wireFrom: null };
     }
@@ -552,6 +557,22 @@ function base(state: State, a: Action): State {
         ...state,
         wires: state.wires.map((w) =>
           w.id === a.id ? { ...w, color: a.color ?? undefined } : w,
+        ),
+      };
+    case "wireBend":
+      if (!state.wireFrom) return state;
+      return {
+        ...state,
+        wireFrom: {
+          ...state.wireFrom,
+          bends: [...(state.wireFrom.bends ?? []), { x: a.x, y: a.y }],
+        },
+      };
+    case "wireBends":
+      return {
+        ...state,
+        wires: state.wires.map((w) =>
+          w.id === a.id ? { ...w, bends: a.bends } : w,
         ),
       };
     case "deleteSel": {

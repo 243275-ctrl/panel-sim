@@ -101,3 +101,77 @@ describe("wire colors", () => {
     if (!res.ok) expect(res.errors.join(" ")).toContain("#rrggbb");
   });
 });
+
+describe("wire bends (manual)", () => {
+  it("clicking the canvas while armed drops a bend; the new wire keeps it", () => {
+    let s = run([{ t: "wireClick", dev: "A1", term: 0 }]);
+    s = reducer(s, { t: "wireBend", x: 12.5, y: -8 });
+    expect(s.wireFrom?.bends).toEqual([{ x: 12.5, y: -8 }]);
+    expect(s.past).toHaveLength(0); // transient: no undo entry
+    s = reducer(s, { t: "wireClick", dev: "K1", term: 1 });
+    expect(s.wires[0].bends).toEqual([{ x: 12.5, y: -8 }]);
+    expect(s.wireFrom).toBeNull();
+  });
+
+  it("stays straight when no bends are added", () => {
+    const s = run([
+      { t: "wireClick", dev: "A1", term: 0 },
+      { t: "wireClick", dev: "K1", term: 1 },
+    ]);
+    expect(s.wires[0].bends).toBeUndefined();
+  });
+
+  it("wireBends replaces vertices (undoable); wireCancel drops draft bends", () => {
+    let s = run([
+      { t: "wireClick", dev: "A1", term: 0 },
+      { t: "wireBend", x: 10, y: 10 },
+      { t: "wireClick", dev: "K1", term: 1 },
+    ]);
+    const before = s.past.length;
+    s = reducer(s, {
+      t: "wireBends",
+      id: s.wires[0].id,
+      bends: [{ x: 50, y: 60 }],
+    });
+    expect(s.wires[0].bends).toEqual([{ x: 50, y: 60 }]);
+    expect(s.past.length).toBe(before + 1);
+    s = reducer(s, { t: "undo" });
+    expect(s.wires[0].bends).toEqual([{ x: 10, y: 10 }]);
+
+    const c = run([
+      { t: "wireClick", dev: "A1", term: 0 },
+      { t: "wireBend", x: 1, y: 2 },
+      { t: "wireCancel" },
+    ]);
+    expect(c.wireFrom).toBeNull();
+    expect(c.past).toHaveLength(0);
+  });
+
+  it("psim round-trips bends and rejects malformed points", () => {
+    const D1 = {
+      id: "A1",
+      type: "relay" as const,
+      name: "A1",
+      x: 0,
+      y: 0,
+      params: {},
+    };
+    const W: Wire = {
+      id: "w1",
+      a: { dev: "A1", term: 0 },
+      b: { dev: "A1", term: 1 },
+      bends: [{ x: 5, y: -3 }],
+    };
+    const ok = parseAndValidate(serialize([D1], [W], "T"));
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.doc.wires[0].bends).toEqual([{ x: 5, y: -3 }]);
+
+    const bad: Wire = {
+      ...W,
+      bends: [{ x: "5" as unknown as number, y: 0 }],
+    };
+    const res = parseAndValidate(serialize([D1], [bad], "T"));
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.errors.join(" ")).toContain("bends[0]");
+  });
+});
