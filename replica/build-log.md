@@ -445,3 +445,12 @@ branches), then M3 motors + control.
 **Proof (`proof-p6.cjs` → `p6-logic.png`):** search **AND gate** (EN + AR `بوابة AND`) → place → wire V1:24 V → A,B · Y → example lamp → **Run → lamp LIT** (both inputs HIGH, Vt=4.5) → stop, select gate → **truth-table panel:4 rows, live row highlighted, ✓** → **zero console errors**.
 
 **Final:** tsc clean · **vitest 139/139** · DEVICE_TYPES **120** · art contract **120** · MODELLED **63** (logic35/63 etc unchanged for rest).
+
+---
+
+## أدوات الرسم الواقعية (2026-11-24) — Inkscape + GIMP + ImageMagick
+**الطلب:** ربط برنامج رسوم حقيقي لرسم شكل واقعي لكل قطع المكتبة.
+- **المثبّت:** Inkscape **1.4** · GIMP **3.0.4** · ImageMagick **7.1.1** (كان مثبتاً) · PIL 13 — Debian13، sudo متاح.
+- **خط الإنتاج:** `tools/art/render.sh` — أوامر: `svg` (Inkscape SVG→PNG @dpi شفاف) · `sheet` (montage تواصلي) · `trim` (قص حواف شفافة) · `gimp` (دفعات headless).
+- **العرض الأولي (`tools/art/svg/`):** مقاومة (خزف +شرائط لون100Ω + مسامير معدنية + ظل/لمعان) · **DIP-14** (جسم بلاستيك أسود + notch + نقطة pin1 +14 سنّاً معدنياً) · **LED5mm** (قبة بتدرّج شعاعي + بريق + إطار معدني + أرجل) → `tools/art/out/` و `/home/user/art-showcase-v2.png`.
+- **الخطوة التالية:** حملة تدريجية لكل120 قطعة (فئة فئة) مع دمجها داخل `Pictorial.tsx` **مع الحفاظ على الفنّ-عقد120 ومواقع `<Tab>`** واختبارات الفن — الصور النقطية للعرض فقط، التطبيق يبقى SVG تفاعلي.
