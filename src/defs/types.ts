@@ -25,6 +25,7 @@ export type ParamField =
       label: string;
       options: { value: number; label: string }[];
       def: number;
+      live?: boolean;
     }
   | {
       key: string;

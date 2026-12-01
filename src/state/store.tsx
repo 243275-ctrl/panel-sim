@@ -62,6 +62,21 @@ export type DeviceType =
   | "inductor"
   | "potentiometer"
   | "thermistor"
+  | "slide-switch"
+  | "ldr"
+  | "photodiode"
+  | "ambient-light"
+  | "flex-sensor"
+  | "force-sensor"
+  | "ir-sensor"
+  | "ultrasonic"
+  | "pir"
+  | "tilt-switch"
+  | "tilt-switch-2"
+  | "tmp36"
+  | "gas-sensor"
+  | "keypad-4x4"
+  | "dip-switch"
   | "diode"
   | "zener"
   | "cap-polar"
@@ -248,6 +263,21 @@ const PREFIX: Record<DeviceType, string> = {
   inductor: "L",
   potentiometer: "RV",
   thermistor: "PTC",
+  "slide-switch": "SS",
+  ldr: "B",
+  photodiode: "B",
+  "ambient-light": "B",
+  "flex-sensor": "FS",
+  "force-sensor": "FS",
+  "ir-sensor": "B",
+  ultrasonic: "US",
+  pir: "PIR",
+  "tilt-switch": "TS",
+  "tilt-switch-2": "TS",
+  tmp36: "TT",
+  "gas-sensor": "GS",
+  "keypad-4x4": "KP",
+  "dip-switch": "SW",
   diode: "D",
   zener: "ZD",
   "cap-polar": "C",

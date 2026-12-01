@@ -1,6 +1,6 @@
 # Master Component Library — pre-work: inspection, inventory, architecture
 
-Date: 2026-11-24 · Status: **Q1–Q3 ANSWERED · P0 · P1 · P2 (engines E1+E3, §1+§4) DELIVERED**
+Date: 2026-11-24 · Status: **Q1–Q3 ANSWERED · P0 · P1 · P2 (engines E1+E3, §1+§4) · P3 (§2 Inputs, E3 live controls) DELIVERED**
 (Q1 engines-first · Q2 Arduino runtime = later milestone · Q3 first wave = basics §1+§4+§2+§3)
 Source: user "MASTER PROMPT – Complete Tinkercad Circuits Component Library" (17 sections).
 Rules from §16: inspect first · no duplicates · unified component system · separate 3-D
@@ -130,7 +130,21 @@ Zoom-to-detail: existing `view.k` sync, allow k→8 with device LODs (labels app
  10 new procedural3-D models (16 total), bilingual search verified, +6 solver
   tests → **100/100**; browser: placed lemon+diode render in GL, LIVE badge on
   Voltage, zero page errors.
-- **P3 §2 Input (E3)** — interactive sensors.
+- **P3 §2 Inputs + E3 live controls — DELIVERED** —15 new input types
+  (`slide-switch`, `ldr`, `photodiode`, `ambient-light`, `flex-sensor`,
+  `force-sensor`, `ir-sensor`, `ultrasonic`, `pir`, `tilt-switch`,
+  `tilt-switch-2`, `tmp36`, `gas-sensor`, `keypad-4x4`, `dip-switch`) → **88
+  types**. Every sensor carries a `live` schema field (slider/select) with the
+  LIVE badge while running; **keypad-4x4 special panel** (16-key grid,
+  press-and-hold bridges that key's row↔column). Electrical: `isShort` (slide /
+  IR / PIR / tilt NO+NC / ultrasonic distance / gas ppm), `resistanceOf`
+  (LDR / photodiode / ambient / flex / force / TMP36), `extraPairs` +
+  `termCountOfDev` (DIP poles bridge their own pairs; keypad8 & DIP6 register
+  all terminals; PLC-style dangling check keeps only the main pair required).
+  Pictorial:15 cases (keypad/DIP extra pins drawn at terminalPos top/bottom
+  rows). **3D:15 models →31 total**. +6 E3 tests → **106/106**; tsc + build
+  clean; browser proof: AR search → Slide switch, keypad key7 held with LIVE
+  badge, LDR lux slider, zero page errors (`p3-sensors.png`).
 - **P4 §3 Output (E6)** — animated outputs.
 - **P5 §5 Breadboards (E5)**.
 - **P6 §10 Connectors + §11 Logic (E2)** — truth-table test panel.

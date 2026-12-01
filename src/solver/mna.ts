@@ -53,6 +53,30 @@ export interface SolveOpt {
 
 const termKey = (dev: string, term: number) => `${dev}:${term}`;
 
+/** terminal count per device family (multi-terminal modules) */
+export function termCountOfDev(d: SolDevice): number {
+  if (d.type === "plc") return 10;
+  if (d.type === "vfd") return 6;
+  if (d.type === "keypad-4x4") return 8;
+  if (d.type === "dip-switch") return 6;
+  return 2;
+}
+
+/** extra terminal pairs a device bridges beyond (0,1): DIP poles, keypad key */
+export function extraPairs(d: SolDevice): [number, number][] {
+  if (d.type === "dip-switch") {
+    const out: [number, number][] = [];
+    for (let p = 0; p < 3; p++)
+      if ((d.params[`d${p + 1}`] ?? 0) === 1) out.push([p * 2, p * 2 + 1]);
+    return out;
+  }
+  if (d.type === "keypad-4x4") {
+    const k = d.params.key ?? -1;
+    if (k >= 0 && k <= 15) return [[Math.floor(k / 4), 4 + (k % 4)]];
+  }
+  return [];
+}
+
 export const SOURCE_TYPES: DeviceType[] = [
   "source",
   "ac-source",
@@ -106,6 +130,14 @@ export function isShort(
   if (d.type === "pressure-sensor")
     return (d.params.pv ?? 0) >= (d.params.sp ?? 10);
   if (d.type === "level-sensor") return (d.params.lv ?? 0) >= (d.params.sp ?? 5);
+  // §2 live inputs — E3 controls mutate these params while running
+  if (d.type === "slide-switch") return (d.params.on ?? 0) === 1;
+  if (d.type === "ir-sensor") return (d.params.rx ?? 0) === 1;
+  if (d.type === "pir") return (d.params.motion ?? 0) === 1;
+  if (d.type === "tilt-switch") return (d.params.tilt ?? 0) === 1;
+  if (d.type === "tilt-switch-2") return (d.params.tilt ?? 0) === 0;
+  if (d.type === "ultrasonic") return (d.params.dist ?? 100) <= (d.params.sp ?? 20);
+  if (d.type === "gas-sensor") return (d.params.ppm ?? 0) >= (d.params.sp ?? 500);
   // unlinked NC contacts rest closed; NO contacts rest open (linked overrides
   // arrive through the switches map from the settle loop)
   if (d.type === "aux-nc") return true;
@@ -123,6 +155,19 @@ export function resistanceOf(d: SolDevice): number | null {
       return d.params.r || 10000;
     case "thermistor":
       return d.params.r || 1000;
+    // §2 live sensors — resistance tracks the E3 control value
+    case "ldr":
+      return 1e6 / ((d.params.lux ?? 20) + 1) + 100;
+    case "photodiode":
+      return 5e5 / ((d.params.light ?? 0) + 1) + 200;
+    case "ambient-light":
+      return 2e5 / ((d.params.lux ?? 50) + 1) + 500;
+    case "flex-sensor":
+      return 10000 + (d.params.bend ?? 0) * 200;
+    case "force-sensor":
+      return 50000 / ((d.params.force ?? 0) + 1) + 100;
+    case "tmp36":
+      return 1000 + (d.params.t ?? 20) * 12;
     case "buzzer":
     case "beacon":
       return d.params.r || 500;
@@ -266,7 +311,7 @@ export function solveNodal(
 
   // 1) node graph: wires + ideal shorts (incl. switch overrides & sensors)
   const uf = new Union();
-  const ufTerms = (d: SolDevice) => (d.type === "plc" ? 10 : d.type === "vfd" ? 6 : 2);
+  const ufTerms = termCountOfDev;
   for (const d of devices)
     for (let t = 0; t < ufTerms(d); t++) uf.find(termKey(d.id, t));
   for (const w of wires)
@@ -274,6 +319,8 @@ export function solveNodal(
   for (const d of devices)
     if (isShort(d, pressed, running, opt.switches))
       uf.union(termKey(d.id, 0), termKey(d.id, 1));
+  for (const d of devices)
+    for (const [a, b] of extraPairs(d)) uf.union(termKey(d.id, a), termKey(d.id, b));
 
   // 2) node indices — reference = ground node when present, else source term0
   const ground = devices.find((d) => d.type === "ground");
@@ -285,10 +332,9 @@ export function solveNodal(
     if (!indexOf.has(root)) indexOf.set(root, indexOf.size);
     return indexOf.get(root)!;
   };
-  // pre-register EVERY terminal (PLC:10, VFD:6) so n is final before
-  // the matrix is allocated — lazy registration would corrupt indexing
-  const termCountOf = (d: SolDevice) =>
-    d.type === "plc" ? 10 : d.type === "vfd" ? 6 : 2;
+  // pre-register EVERY terminal (PLC:10, VFD:6, keypad:8, DIP:6) so n is
+  // final before the matrix is allocated — lazy registration corrupts indexing
+  const termCountOf = termCountOfDev;
   for (const d of devices)
     for (let t = 0; t < termCountOf(d); t++)
       nodeCount(uf.find(termKey(d.id, t)));

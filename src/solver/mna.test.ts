@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { simulate, type SolDevice, type SolWire } from "./solver";
+import { resistanceOf } from "./mna";
 
 const V = (v = 24): SolDevice => ({ id: "V1", type: "source", name: "V1", params: { v } });
 const R = (id: string, r: number): SolDevice => ({ id, type: "resistor", name: id, params: { r } });
 const H = (id = "H1", r = 100): SolDevice => ({ id, type: "lamp", name: id, params: { r } });
-const w = (id: string, ad: string, at: 0 | 1, bd: string, bt: 0 | 1): SolWire => ({
+const w = (id: string, ad: string, at: number, bd: string, bt: number): SolWire => ({
   id,
   a: { dev: ad, term: at },
   b: { dev: bd, term: bt },
@@ -249,5 +250,87 @@ describe("E1 nonlinear & transient", () => {
     const s1 = solveNodal([V(10), ind, r], wires, [], true, { hist: { L1: { il: s0.state!.L1.il! } } });
     expect(s1.readings.R1.i).toBeGreaterThan(s0.readings.R1.i);
     expect(s1.readings.R1.i).toBeLessThan(0.11);
+  });
+});
+
+// ---- E3: live §2 inputs (params drive electrical behaviour) ----
+describe("E3 live inputs", () => {
+  const sw = (type: string, params: Record<string, number>): SolDevice => ({
+    id: "X1",
+    type: type as SolDevice["type"],
+    name: "X1",
+    params,
+  });
+
+  it("LDR resistance tracks the light level", () => {
+    const dark = resistanceOf(sw("ldr", { lux: 0 }))!;
+    const lit = resistanceOf(sw("ldr", { lux: 100 }))!;
+    expect(dark).toBeGreaterThan(900_000);
+    expect(lit).toBeLessThan(11_000);
+    expect(lit).toBeLessThan(dark);
+  });
+
+  it("slide switch closes its loop when flipped on", () => {
+    const lamp = H();
+    const slide = sw("slide-switch", { on: 1 });
+    const wires = [w("w1", "V1", 1, "X1", 0), w("w2", "X1", 1, "H1", 0), w("w3", "H1", 1, "V1", 0)];
+    const on = simulate([V(24), slide, lamp], wires, [], true);
+    expect(on.closed).toBe(true);
+    expect(on.lit.has("H1")).toBe(true);
+    const off = simulate([V(24), { ...slide, params: { on: 0 } }, lamp], wires, [], true);
+    expect(off.closed).toBe(false);
+    expect(off.lit.has("H1")).toBe(false);
+  });
+
+  it("NC tilt switch rests closed and opens when tilted", () => {
+    const lamp = H();
+    const tilt = sw("tilt-switch-2", { tilt: 0 });
+    const wires = [w("w1", "V1", 1, "X1", 0), w("w2", "X1", 1, "H1", 0), w("w3", "H1", 1, "V1", 0)];
+    const rest = simulate([V(24), tilt, lamp], wires, [], true);
+    expect(rest.lit.has("H1")).toBe(true);
+    const tilted = simulate([V(24), { ...tilt, params: { tilt: 1 } }, lamp], wires, [], true);
+    expect(tilted.lit.has("H1")).toBe(false);
+  });
+
+  it("ultrasonic triggers below its distance setpoint", () => {
+    const lamp = H();
+    const us = sw("ultrasonic", { dist: 10, sp: 20 });
+    const wires = [w("w1", "V1", 1, "X1", 0), w("w2", "X1", 1, "H1", 0), w("w3", "H1", 1, "V1", 0)];
+    const near = simulate([V(24), us, lamp], wires, [], true);
+    expect(near.lit.has("H1")).toBe(true);
+    const far = simulate([V(24), { ...us, params: { dist: 80, sp: 20 } }, lamp], wires, [], true);
+    expect(far.lit.has("H1")).toBe(false);
+  });
+
+  it("DIP switch poles bridge their own terminal pairs", () => {
+    const lamp = H();
+    const dip: SolDevice = { id: "SW1", type: "dip-switch", name: "SW1", params: { d1: 0, d2: 1, d3: 0 } };
+    // loop through pole2 (terms2,3)
+    const wires = [
+      w("w1", "V1", 1, "SW1", 2),
+      w("w2", "SW1", 3, "H1", 0),
+      w("w3", "H1", 1, "V1", 0),
+    ];
+    const res = simulate([V(24), dip, lamp], wires, [], true);
+    expect(res.closed).toBe(true);
+    expect(res.lit.has("H1")).toBe(true);
+    // pole1 open → its pair does not bridge
+    expect(res.readings.SW1.tv).toHaveLength(6);
+  });
+
+  it("keypad bridges the pressed key's row and column", () => {
+    const lamp = H();
+    const kp: SolDevice = { id: "KP1", type: "keypad-4x4", name: "KP1", params: { key: 6 } }; // row1, col2
+    const wires = [
+      w("w1", "V1", 1, "KP1", 1), // row2 (index1)
+      w("w2", "KP1", 6, "H1", 0), // col3 (index6)
+      w("w3", "H1", 1, "V1", 0),
+    ];
+    const pressed = simulate([V(24), kp, lamp], wires, [], true);
+    expect(pressed.closed).toBe(true);
+    expect(pressed.lit.has("H1")).toBe(true);
+    const idle = simulate([V(24), { ...kp, params: { key: -1 } }, lamp], wires, [], true);
+    expect(idle.closed).toBe(false);
+    expect(idle.lit.has("H1")).toBe(false);
   });
 });

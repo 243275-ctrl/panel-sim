@@ -930,6 +930,265 @@ function Body({
           </g>
         </g>
       );
+    case "slide-switch":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-17} y={-9} width={34} height={18} rx={3} fill="url(#ps-body)" stroke={C.dark} strokeWidth="1.5" />
+            <rect x={-12} y={-3} width={24} height={6} rx={3} fill={C.darker} stroke={C.black} strokeWidth="1" />
+            <rect x={-11} y={-5.5} width={11} height={11} rx={2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.3" />
+            <text x={0} y={14.5} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">SLIDE</text>
+          </g>
+        </g>
+      );
+    case "ldr":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-9} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <line x1={9} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <g filter="url(#ps-sh-s)">
+            <circle cx={0} cy={0} r={11} fill="#3d3428" stroke={C.black} strokeWidth="1.4" />
+            <path d="M -7 -5 L -4 -5 L -4 -1 L -7 -1 L -7 3 L -4 3 L -4 6 M 0 -6 L 3 -6 L 3 -2 L 0 -2 L 0 2 L 3 2 L 3 6 M 6 -5 L 7 -5" stroke="#d9b96a" strokeWidth="1.6" fill="none" />
+            <path d="M -9 -6 Q 0 -10 9 -6" stroke={C.white} strokeWidth="1.1" fill="none" opacity="0.35" />
+          </g>
+          <text x={0} y={16} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">LDR</text>
+        </g>
+      );
+    case "photodiode":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-8} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <line x1={8} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-9} y={-7} width={18} height={14} rx={2} fill="url(#ps-dark)" stroke={C.black} strokeWidth="1.3" />
+            <circle cx={0} cy={0} r={4.4} fill="#16324a" stroke="#5b7c95" strokeWidth="1.3" />
+            <path d="M -3 -2 Q 0 -4 3 -2" stroke={C.white} strokeWidth="1" fill="none" opacity="0.7" />
+            <rect x={5.5} y={-6.4} width={2.4} height={12.8} fill="#d8dce2" />
+          </g>
+        </g>
+      );
+    case "ambient-light":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-14} y={-8} width={28} height={16} rx={2.5} fill="#1e4d3a" stroke={C.black} strokeWidth="1.3" />
+            <circle cx={0} cy={0} r={6.5} fill="#20242a" stroke={C.dark} strokeWidth="1.4" />
+            <circle cx={0} cy={-1.5} r={3.4} fill="#3f6f8f" stroke={C.white} strokeWidth="0.8" opacity="0.9" />
+            <rect x={-11} y={-5.5} width={4} height={3} rx={0.8} fill="url(#ps-metal)" />
+            <rect x={7} y={2.5} width={4} height={3} rx={0.8} fill="url(#ps-metal)" />
+            <text x={0} y={13.5} fontSize="5" textAnchor="middle" fill={C.dark} fontWeight="bold">ALS</text>
+          </g>
+        </g>
+      );
+    case "flex-sensor":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-22} y={-5} width={44} height={10} rx={2} fill="#2a2f36" stroke={C.black} strokeWidth="1.3" />
+            {[0, 1, 2].map((i) => (
+              <path
+                key={i}
+                d={`M -18 ${-2.4 + i * 2.4} L 18 ${-2.4 + i * 2.4}`}
+                stroke="#c9a227"
+                strokeWidth="1.1"
+                opacity={0.85 - i * 0.15}
+              />
+            ))}
+            <rect x={-22} y={-5} width={5} height={10} rx={1.5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.8" />
+            <rect x={17} y={-5} width={5} height={10} rx={1.5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.8" />
+          </g>
+          <text x={0} y={12} fontSize="5" textAnchor="middle" fill={C.dark} fontWeight="bold">FLEX</text>
+        </g>
+      );
+    case "force-sensor":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-13} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <line x1={13} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <g filter="url(#ps-sh-s)">
+            <circle cx={0} cy={0} r={13} fill="#e8e3da" stroke={C.dark} strokeWidth="1.4" />
+            <circle cx={0} cy={0} r={8.5} fill="#d9d4cb" stroke={C.dark} strokeWidth="1.1" />
+            <circle cx={0} cy={0} r={4.5} fill="#c4bfb6" stroke={C.dark} strokeWidth="1" />
+            <path d="M -9 -6 Q 0 -11 9 -6" stroke={C.white} strokeWidth="1.2" fill="none" opacity="0.7" />
+          </g>
+          <text x={0} y={18} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">FSR</text>
+        </g>
+      );
+    case "ir-sensor":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-15} y={-10} width={30} height={20} rx={2.5} fill="#1b1e23" stroke={C.black} strokeWidth="1.4" />
+            <circle cx={-4} cy={-1} r={6.5} fill="#101317" stroke="#3a3f47" strokeWidth="1.4" />
+            <circle cx={-4} cy={-1} r={3} fill="#2b1a3d" stroke="#6b4a8f" strokeWidth="1" />
+            <circle cx={7.5} cy={-3} r={2.4} fill={C.red} stroke={C.black} strokeWidth="0.9" />
+            <circle cx={7.5} cy={4} r={2.4} fill="#2a2f36" stroke={C.dark} strokeWidth="0.9" />
+            <text x={0} y={16.5} fontSize="5" textAnchor="middle" fill={C.dark} fontWeight="bold">IR</text>
+          </g>
+        </g>
+      );
+    case "ultrasonic":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-22} y={-12} width={44} height={24} rx={2.5} fill="#1a5f7a" stroke={C.black} strokeWidth="1.4" />
+            <circle cx={-9} cy={0} r={7.5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.4" />
+            <circle cx={9} cy={0} r={7.5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.4" />
+            {[0, 1].map((i) => (
+              <circle key={i} cx={i ? 9 : -9} cy={0} r={3.6} fill="#7d838c" stroke={C.dark} strokeWidth="0.9" />
+            ))}
+            <path d="M -13 -8 L -5 -8 M 5 -8 L 13 -8" stroke={C.white} strokeWidth="1" opacity="0.5" />
+            <text x={0} y={18.5} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">HC-SR04</text>
+          </g>
+        </g>
+      );
+    case "pir":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-16} y={2} width={32} height={12} rx={2.5} fill="#e8e6e1" stroke={C.dark} strokeWidth="1.4" />
+            <path d="M -12 2 A 12 12 0 0 1 12 2 Z" fill="#f4f2ee" stroke={C.dark} strokeWidth="1.4" />
+            <path d="M -8 -3 Q 0 -9 8 -3" stroke={C.white} strokeWidth="1.4" fill="none" />
+            <path d="M -5 -6 Q 0 -10 5 -6" stroke={C.white} strokeWidth="1.1" fill="none" opacity="0.8" />
+            <rect x={-12} y={10} width={5} height={3} rx={1} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.7" />
+            <rect x={7} y={10} width={5} height={3} rx={1} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.7" />
+            <text x={0} y={21} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">PIR</text>
+          </g>
+        </g>
+      );
+    case "tilt-switch":
+    case "tilt-switch-2": {
+      const nc = type === "tilt-switch-2";
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-13} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <line x1={13} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-14} y={-7} width={28} height={14} rx={7} fill="#dfe6ec" stroke={C.dark} strokeWidth="1.4" opacity="0.95" />
+            <circle cx={nc ? -6 : 6} cy={1.5} r={3.6} fill="#5b6470" stroke={C.dark} strokeWidth="1.1" />
+            <path d="M -11 -3.5 L 11 -3.5" stroke={C.white} strokeWidth="1.2" opacity="0.8" />
+            <rect x={-13.5} y={-4} width={3} height={8} rx={1.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.8" />
+          </g>
+          <text x={0} y={14} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">{nc ? "NC" : "NO"}</text>
+        </g>
+      );
+    }
+    case "tmp36":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={0} x2={-7} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <line x1={7} y1={0} x2={23} y2={0} stroke="url(#ps-metal-h)" strokeWidth="2.4" />
+          <g filter="url(#ps-sh-s)">
+            <path d="M -8 -8 L 4 -8 A 8 8 0 0 1 4 8 L -8 8 Z" fill="#23262b" stroke={C.black} strokeWidth="1.4" transform="rotate(90)" />
+            <rect x={-7} y={-9} width={14} height={18} rx={2} fill="#23262b" stroke={C.black} strokeWidth="1.4" />
+            <path d="M -7 -2 L 7 -2" stroke={C.white} strokeWidth="1.1" opacity="0.4" />
+            <text x={0} y={3.5} fontSize="4.6" textAnchor="middle" fill="#cfd4da" fontWeight="bold">TMP36</text>
+          </g>
+          <text x={0} y={15} fontSize="5" textAnchor="middle" fill={C.dark} fontWeight="bold">°C</text>
+        </g>
+      );
+    case "gas-sensor":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <circle cx={0} cy={0} r={13} fill="#b9bec6" stroke={C.dark} strokeWidth="1.5" />
+            <circle cx={0} cy={0} r={9.5} fill="#8b929b" stroke={C.dark} strokeWidth="1.2" />
+            {[0, 1, 2].map((i) => (
+              <path key={i} d={`M -8 ${-5 + i * 5} L 8 ${-5 + i * 5}`} stroke="#5f666e" strokeWidth="1" />
+            ))}
+            {[0, 1, 2].map((i) => (
+              <path key={`v${i}`} d={`M ${-5 + i * 5} -8 L ${-5 + i * 5} 8`} stroke="#5f666e" strokeWidth="1" />
+            ))}
+            <path d="M -8 -7 Q 0 -12 8 -7" stroke={C.white} strokeWidth="1.3" fill="none" opacity="0.6" />
+            <text x={0} y={19.5} fontSize="5.5" textAnchor="middle" fill={C.dark} fontWeight="bold">MQ</text>
+          </g>
+        </g>
+      );
+    case "keypad-4x4":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-24} y={-24} width={48} height={48} rx={3} fill="#23262b" stroke={C.black} strokeWidth="1.6" />
+            {[0, 1, 2, 3].map((r) =>
+              [0, 1, 2, 3].map((c) => (
+                <rect
+                  key={`${r}${c}`}
+                  x={-19 + c * 10}
+                  y={-19 + r * 10}
+                  width={8}
+                  height={8}
+                  rx={1.5}
+                  fill={r === 0 && c === 0 ? "#cfd4da" : "url(#ps-body)"}
+                  stroke={C.dark}
+                  strokeWidth="1"
+                />
+              )),
+            )}
+            <text x={0} y={21.5} fontSize="5" textAnchor="middle" fill="#9aa2ab" fontWeight="bold">4×4</text>
+          </g>
+          {/* extra terminals — matches terminalPos: top row y=−31, bottom row y=+31 */}
+          {[-18, 0, 18].map((x) => (
+            <g key={`k${x}`}>
+              <rect x={x - 2} y={-31} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+              <circle cx={x} cy={-30} r={3.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.2" />
+              <rect x={x - 2} y={24} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+              <circle cx={x} cy={30} r={3.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.2" />
+            </g>
+          ))}
+        </g>
+      );
+    case "dip-switch":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-19} y={-10} width={38} height={20} rx={2.5} fill="#2b2f36" stroke={C.black} strokeWidth="1.5" />
+            {[0, 1, 2].map((i) => (
+              <g key={i}>
+                <rect x={-14 + i * 11} y={-5} width={8} height={10} rx={1.5} fill={C.darker} stroke={C.black} strokeWidth="0.9" />
+                <rect x={-13 + i * 11} y={-3.5} width={6} height={5} rx={1} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.9" />
+                <text x={-10 + i * 11} y={13.5} fontSize="4.6" textAnchor="middle" fill="#cfd4da" fontWeight="bold">{i + 1}</text>
+              </g>
+            ))}
+          </g>
+          {/* extra poles — terminalPos top/bottom rows */}
+          {[-18, 18].map((x) => (
+            <g key={`d${x}`}>
+              <rect x={x - 2} y={-31} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+              <circle cx={x} cy={-30} r={3.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.2" />
+              <rect x={x - 2} y={24} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+              <circle cx={x} cy={30} r={3.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.2" />
+            </g>
+          ))}
+        </g>
+      );
     case "inductor":
       return (
         <g>

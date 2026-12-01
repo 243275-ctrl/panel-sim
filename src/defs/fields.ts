@@ -76,6 +76,94 @@ export const PARAM_FIELDS: Record<string, ParamField[]> = {
       def: 12,
     },
   ],
+  // -- §2 live inputs (E3): value sliders emphasised while running --
+  "slide-switch": [
+    {
+      key: "on",
+      kind: "select",
+      label: "Contact",
+      options: [
+        { value: 0, label: "Open" },
+        { value: 1, label: "Closed" },
+      ],
+      def: 0,
+      live: true,
+    },
+  ],
+  ldr: [{ key: "lux", kind: "slider", label: "Light level", min: 0, max: 100, step: 1, def: 20, unit: "%", live: true }],
+  photodiode: [{ key: "light", kind: "slider", label: "Light", min: 0, max: 100, step: 1, def: 0, unit: "%", live: true }],
+  "ambient-light": [{ key: "lux", kind: "slider", label: "Ambient light", min: 0, max: 100, step: 1, def: 50, unit: "%", live: true }],
+  "flex-sensor": [{ key: "bend", kind: "slider", label: "Bend", min: 0, max: 100, step: 1, def: 0, unit: "%", live: true }],
+  "force-sensor": [{ key: "force", kind: "slider", label: "Force", min: 0, max: 100, step: 1, def: 0, unit: "%", live: true }],
+  "ir-sensor": [
+    {
+      key: "rx",
+      kind: "select",
+      label: "IR beam",
+      options: [
+        { value: 0, label: "No signal" },
+        { value: 1, label: "Receiving" },
+      ],
+      def: 0,
+      live: true,
+    },
+  ],
+  ultrasonic: [
+    { key: "dist", kind: "slider", label: "Distance", min: 0, max: 200, step: 1, def: 100, unit: "cm", live: true },
+    { key: "sp", kind: "number", label: "Trigger below (cm)", unit: "cm", min: 1, max: 200, def: 20 },
+  ],
+  pir: [
+    {
+      key: "motion",
+      kind: "select",
+      label: "Motion",
+      options: [
+        { value: 0, label: "None" },
+        { value: 1, label: "Detected" },
+      ],
+      def: 0,
+      live: true,
+    },
+  ],
+  "tilt-switch": [
+    {
+      key: "tilt",
+      kind: "select",
+      label: "Gravity",
+      options: [
+        { value: 0, label: "Upright (open)" },
+        { value: 1, label: "Tilted (closed)" },
+      ],
+      def: 0,
+      live: true,
+    },
+  ],
+  "tilt-switch-2": [
+    {
+      key: "tilt",
+      kind: "select",
+      label: "Gravity",
+      options: [
+        { value: 0, label: "Tilted (closed)" },
+        { value: 1, label: "Upright (open)" },
+      ],
+      def: 0,
+      live: true,
+    },
+  ],
+  tmp36: [{ key: "t", kind: "slider", label: "Temperature", min: -40, max: 125, step: 1, def: 20, unit: "°C", live: true }],
+  "gas-sensor": [
+    { key: "ppm", kind: "slider", label: "Gas level", min: 0, max: 2000, step: 10, def: 0, unit: "ppm", live: true },
+    { key: "sp", kind: "number", label: "Alarm above (ppm)", unit: "ppm", min: 10, max: 2000, def: 500 },
+  ],
+  "dip-switch": [
+    { key: "d1", kind: "select", label: "Pole 1", options: [{ value: 0, label: "OFF" }, { value: 1, label: "ON" }], def: 0, live: true },
+    { key: "d2", kind: "select", label: "Pole 2", options: [{ value: 0, label: "OFF" }, { value: 1, label: "ON" }], def: 0, live: true },
+    { key: "d3", kind: "select", label: "Pole 3", options: [{ value: 0, label: "OFF" }, { value: 1, label: "ON" }], def: 0, live: true },
+  ],
+  "keypad-4x4": [
+    { kind: "hint", text: "Press a key below while the simulation runs — it bridges that key's row and column." },
+  ],
   // -- controls hint --
   button: [
     {
@@ -87,6 +175,7 @@ export const PARAM_FIELDS: Record<string, ParamField[]> = {
 
 /** Types whose properties panel keeps custom JSX (documented, not schema). */
 export const SPECIAL_PANELS = [
+  "keypad-4x4",
   "vfd",
   "plc",
   "proximity-sensor",

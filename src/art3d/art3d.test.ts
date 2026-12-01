@@ -29,6 +29,7 @@ const dev = (
 describe("art3d models (§14)", () => {
   it("ships exactly the P1 flagship set", () => {
     expect([...MODELED_TYPES].sort()).toEqual([
+      "ambient-light",
       "battery-1.5v",
       "battery-9v",
       "battery-aa",
@@ -38,12 +39,26 @@ describe("art3d models (§14)", () => {
       "coin-cell",
       "contactor",
       "diode",
+      "dip-switch",
+      "flex-sensor",
+      "force-sensor",
+      "gas-sensor",
+      "ir-sensor",
+      "keypad-4x4",
       "lamp",
+      "ldr",
       "lemon",
+      "photodiode",
+      "pir",
       "potato",
       "resistor",
+      "slide-switch",
       "source",
       "terminal-block",
+      "tilt-switch",
+      "tilt-switch-2",
+      "tmp36",
+      "ultrasonic",
       "zener",
     ]);
     expect(hasModel3d("resistor")).toBe(true);

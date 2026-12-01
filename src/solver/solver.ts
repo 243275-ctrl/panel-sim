@@ -3,11 +3,13 @@
 import type { DeviceType } from "../state/store";
 import {
   emfOf,
+  extraPairs,
   isResistive,
   isShort,
   isSource,
   resistanceOf,
   solveNodal,
+  termCountOfDev,
   type Reading,
   type SolDevice,
   type SolWire,
@@ -127,6 +129,21 @@ const MODELLED: DeviceType[] = [
   "photo-sensor",
   "pressure-sensor",
   "level-sensor",
+  "slide-switch",
+  "ldr",
+  "photodiode",
+  "ambient-light",
+  "flex-sensor",
+  "force-sensor",
+  "ir-sensor",
+  "ultrasonic",
+  "pir",
+  "tilt-switch",
+  "tilt-switch-2",
+  "tmp36",
+  "gas-sensor",
+  "keypad-4x4",
+  "dip-switch",
   "pt100",
   "plc",
   "terminal-block",
@@ -205,12 +222,14 @@ export function simulate(
     touched.add(termKey(w.a.dev, w.a.term));
     touched.add(termKey(w.b.dev, w.b.term));
   }
+  const bigModule = (t: string) =>
+    t === "plc" || t === "vfd" || t === "keypad-4x4" || t === "dip-switch";
   for (const d of devices) {
-    const n = d.type === "plc" ? 10 : d.type === "vfd" ? 6 : 2;
+    const n = termCountOfDev(d);
     for (let t = 0; t < n; t++)
       if (!touched.has(termKey(d.id, t))) {
         // multi-terminal modules: only require the main pair + note I/O wiring
-        if ((d.type === "plc" || d.type === "vfd") && t >= 2) continue;
+        if (bigModule(d.type) && t >= 2) continue;
         faults.push(`${d.name}: terminal ${t + 1} not connected`);
       }
   }
@@ -263,9 +282,8 @@ export function simulate(
 
   // connectivity view with final switch states
   const uf = new Union();
-  const ufTerms = (d: SolDevice) => (d.type === "plc" ? 10 : d.type === "vfd" ? 6 : 2);
   for (const d of devices)
-    for (let t = 0; t < ufTerms(d); t++) uf.find(termKey(d.id, t));
+    for (let t = 0; t < termCountOfDev(d); t++) uf.find(termKey(d.id, t));
   for (const w of wires) uf.union(termKey(w.a.dev, w.a.term), termKey(w.b.dev, w.b.term));
   const tripped = ctx.tripped ?? {};
   const bridges = (d: SolDevice) =>
@@ -276,8 +294,10 @@ export function simulate(
       ((d.type === "diode" || d.type === "zener") &&
         nodal.conducting?.[d.id] === true) ||
       (d.type === "vfd" && runMap[d.id] === true));
-  for (const d of devices)
+  for (const d of devices) {
     if (bridges(d)) uf.union(termKey(d.id, 0), termKey(d.id, 1));
+    for (const [a, b] of extraPairs(d)) uf.union(termKey(d.id, a), termKey(d.id, b));
+  }
 
   // loop detection + short-circuit guard
   let closed = false;

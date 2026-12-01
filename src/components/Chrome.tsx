@@ -617,6 +617,38 @@ export function PropertiesPanel() {
                 </select>
               </div>
             )}
+            {sel.type === "keypad-4x4" && (
+              <div className="field">
+                <label>
+                  Keypad
+                  {s.running && <span className="live-tag">LIVE</span>}
+                </label>
+                <div className="keypad-grid">
+                  {Array.from({ length: 16 }, (_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className={`keypad-key${(sel.params.key ?? -1) === i ? " on" : ""}`}
+                      onClick={() =>
+                        dispatch({
+                          t: "param",
+                          id: sel.id,
+                          key: "key",
+                          value: (sel.params.key ?? -1) === i ? -1 : i,
+                        })
+                      }
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                </div>
+                <p className="hint-text">
+                  {(sel.params.key ?? -1) >= 0
+                    ? `Key ${sel.params.key! + 1} held — row ${Math.floor(sel.params.key! / 4) + 1} ↔ column ${(sel.params.key! % 4) + 1}`
+                    : "No key pressed (row/column open)."}
+                </p>
+              </div>
+            )}
             {sel.type === "photo-sensor" && (
               <div className="field">
                 <label htmlFor="blk">Beam</label>

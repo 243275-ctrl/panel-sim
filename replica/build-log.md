@@ -362,3 +362,20 @@ branches), then M3 motors + control.
   · vitest **100/100 (14 files, +6 E1)** · build · browser: Arabic search "زينر" → Zener
   tile, lemon+diode placed and rendered by DeviceGL, LIVE badge visible while running,
   zero page errors.
+- **2026-11-25 — component library P3 (§2 Inputs + E3 live controls):**15 new input
+  types — `slide-switch`, `ldr`, `photodiode`, `ambient-light`, `flex-sensor`,
+  `force-sensor`, `ir-sensor`, `ultrasonic`, `pir`, `tilt-switch`, `tilt-switch-2`,
+  `tmp36`, `gas-sensor`, `keypad-4x4`, `dip-switch` (library73→**88 types**, all
+  `sim:true`, Arabic names, schema fields). **E3 interactivity**: every sensor value is
+  a `live` slider/select with the LIVE badge while running; **keypad-4x4 special
+  panel** —16-key grid in the properties pane, press-and-hold bridges that key's row
+ ↔column with a live hint. **Electrical**: `isShort` gained slide/IR/PIR/tilt-NO/
+  tilt-NC/ultrasonic-distance/gas-ppm contacts; `resistanceOf` gained LDR
+  (1e6/(lux+1)), photodiode, ambient, flex (10k+bend·200), force, TMP36 (1k+t·12);
+  new `extraPairs` + `termCountOfDev` — DIP poles bridge their own terminal pairs,
+  keypad8 & DIP6 register every terminal (PLC/VFD-style), dangling-check still only
+  requires the main pair. Art:15 pictorial cases — keypad/DIP extra pins drawn at
+  the terminalPos top/bottom rows (y=±31). **3-D:15 models →31 total** (MODELED set
+  test, thumbnails auto). Verified: tsc clean · vitest **106/106 (14 files, +6 E3)**
+  · build · browser: AR "مفتاح انزلاقي"→Slide switch tile, keypad placed + key7
+  held (held-text + LIVE badge), LDR lux slider, **zero page errors**.
