@@ -1,6 +1,6 @@
 # Master Component Library — pre-work: inspection, inventory, architecture
 
-Date: 2026-11-24 · Status: **Q1–Q3 ANSWERED · P0 · P1 · P2 (engines E1+E3, §1+§4) · P3 (§2 Inputs, E3 live controls) DELIVERED**
+Date: 2026-11-24 · Status: **Q1–Q3 ANSWERED · P0 · P1 · P2 (E1+E3, §1+§4) · P3 (§2 Inputs, E3) · P4 (§3 Outputs, E6) DELIVERED**
 (Q1 engines-first · Q2 Arduino runtime = later milestone · Q3 first wave = basics §1+§4+§2+§3)
 Source: user "MASTER PROMPT – Complete Tinkercad Circuits Component Library" (17 sections).
 Rules from §16: inspect first · no duplicates · unified component system · separate 3-D
@@ -145,7 +145,28 @@ Zoom-to-detail: existing `view.k` sync, allow k→8 with device LODs (labels app
   rows). **3D:15 models →31 total**. +6 E3 tests → **106/106**; tsc + build
   clean; browser proof: AR search → Slide switch, keypad key7 held with LIVE
   badge, LDR lux slider, zero page errors (`p3-sensors.png`).
-- **P4 §3 Output (E6)** — animated outputs.
+- **P4 §3 Outputs + E6 visible behaviour — DELIVERED** — **11 new types**
+  (`led`, `rgb-led`, `bulb`, `neopixel`, `neopixel-strip`, `servo`,
+  `gearmotor`, `motor-encoder`, `ir-remote`, `seg7`, `lcd16x2`) + `motor-dc`
+  promoted to `sim:true` → **99 types**. **Multi-channel PWL engine (§15/§16
+  upgrade):** `mna` now stamps nonlinear *channels* (`NlChan`) instead of one
+  branch per device — led =1 (Vf≈2), rgb-led =3 (R/G/B → common cathode),
+  seg7 =8 (segment → CC1, Vf≈1.8) — with per-channel `conducting`,
+  `channels[id][]` in the solve result and loop-detection fed by any conducting
+  channel. `extraPairs`: NeoPixel DIN↔DOUT data pass-through, seg7 CC1↔CC2
+  tied. `isSource` + gated source: ir-remote stamps an open while its button is
+  released and a3 V source while pressed. **E6 behaviour:** `lit` (led/rgb via
+  channels, bulb, buzzer+beacon finally light, neopixel rail >2 V, servo power
+  LED, LCD backlight >4 V, ir-remote button), `spin` += gearmotor/motor-encoder,
+  servo arm rotates with the live `angle` slider, LCD screen text is real
+  content — new additive `texts: Record<id,[l1,l2]>` project field (store
+  action `text`, `.psim` save/load validated round-trip) + special panel with
+  two16-char inputs. Art:15→…11 pictorial cases (contract **99**), **3D:11
+  models →42 total** (GlDevice gained `spin/chans/text`, dkey rebuilds on
+  them). Tests: +9 E6 +3 psim-texts → **118/118**; tsc + build clean; browser:
+  LCD renders "HELLO WORLD" in WebGL, LED Colour select + Forward voltage
+  fields, servo/NeoPixel live sliders, IR button select, dangling-fault toast
+  (+9 more), zero page errors (`p4-outputs.png`, `p4-outputs2.png`).
 - **P5 §5 Breadboards (E5)**.
 - **P6 §10 Connectors + §11 Logic (E2)** — truth-table test panel.
 - **P7 §8 ICs + §9 Power control (E1 nonlinear)**.

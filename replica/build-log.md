@@ -379,3 +379,23 @@ branches), then M3 motors + control.
   test, thumbnails auto). Verified: tsc clean · vitest **106/106 (14 files, +6 E3)**
   · build · browser: AR "مفتاح انزلاقي"→Slide switch tile, keypad placed + key7
   held (held-text + LIVE badge), LDR lux slider, **zero page errors**.
+- **2026-11-25 — component library P4 (§3 Outputs + E6 visible behaviour):**
+ 11 new output types — led, rgb-led (4-term common cathode), bulb, neopixel,
+  neopixel-strip (DIN/DOUT), servo, gearmotor, motor-encoder (4-term), ir-remote,
+  seg7 (10-pin), lcd16x2 (16-pin) — registry73→**99 types** + motor-dc promoted.
+  **Engine upgrade:** mna nonlinear stamping generalized to *channels*
+  (`NlChan` — device+ch+anode/cathode+Vf): led1 / rgb3 / seg78 branches share
+  the PWL loop; solve result gains `channels: Record<id, boolean[]>` feeding
+  loop detection + art; `extraPairs` ties NeoPixel DIN↔DOUT and seg7 CC1↔CC2;
+  `termCountOfDev`/`optionalTerm` cover servo3/encoder4/seg7 (CC1 required)/
+  lcd16 (power pair required). ir-remote = gated source (open when button
+  released,3 V when pressed). **E6 states:** lit (led/rgb/seg7 via conducting,
+  bulb/buzzer/beacon via voltage, neopixel>2 V, servo LED, LCD backlight>4 V,
+  remote button), spin += gearmotor/encoder. **LCD text:** new additive
+  `texts` field + `text` store action + `.psim` round-trip validation + special
+  panel (two16-char inputs) + labelPlane lines in the WebGL model. **3-D:**11
+  models →**42** (GlDevice +spin/chans/text, dkey rebuilds). Verified: tsc
+  clean · vitest **118/118 (+9 E6, +3 texts)** · build · browser: LCD shows
+  HELLO WORLD in GL, LED Colour=Green + Vf fields, servo angle & neopixel hue
+  live sliders, IR button select, dangling toast "+9 more", **zero errors**
+  (`p4-outputs.png`, `p4-outputs2.png`).

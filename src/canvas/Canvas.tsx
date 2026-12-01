@@ -348,6 +348,9 @@ export function Canvas() {
     pressed: s.pressed.includes(d.id),
     energized: sim.energized.has(d.id),
     params: d.params,
+    spin: sim.spin.has(d.id),
+    chans: sim.channels?.[d.id],
+    text: s.texts?.[d.id],
   }));
 
   return (
@@ -540,6 +543,9 @@ export function Canvas() {
                 !(d.type === "overload" && s.tripped[d.id])
               }
               readings={sim.readings}
+              chans={sim.channels?.[d.id]}
+              text={s.texts?.[d.id]}
+              spin={sim.spin.has(d.id)}
               io={
                 d.type === "plc"
                   ? { ins: s.plc.inputs, outs: s.plc.outputs }
@@ -641,6 +647,9 @@ function DeviceG(props: {
   readout?: { text: string; frac?: number };
   readings?: Record<string, { v: number }>;
   io?: { ins: boolean[]; outs: boolean[] };
+  chans?: boolean[];
+  text?: [string, string];
+  spin?: boolean;
   selected: boolean;
   wireMode: boolean;
   wireFromHere: number | null;
@@ -648,7 +657,7 @@ function DeviceG(props: {
   onPointerDown: (e: React.PointerEvent, d: Device) => void;
   onTerminalPointerDown: (e: React.PointerEvent, d: Device, term: number) => void;
 }) {
-  const { d, lit, readout, readings, io, selected, wireMode, wireFromHere, k } = props;
+  const { d, lit, readout, readings, io, chans, text, spin, selected, wireMode, wireFromHere, k } = props;
   const rot = d.rot ?? 0;
   return (
     <g
@@ -674,7 +683,16 @@ function DeviceG(props: {
         <rect x={-46} y={-44} width={92} height={88} fill="transparent" />
       ) : (
         <g transform={`rotate(${rot})${d.flip ? " scale(-1 1)" : ""}`}>
-          <DeviceArt type={d.type} lit={lit} readout={readout} io={io} />
+          <DeviceArt
+            type={d.type}
+            lit={lit}
+            readout={readout}
+            io={io}
+            params={d.params}
+            chans={chans}
+            text={text}
+            spin={spin}
+          />
         </g>
       )}
       <text className="dev-label" y={44} textAnchor="middle">

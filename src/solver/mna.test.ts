@@ -334,3 +334,133 @@ describe("E3 live inputs", () => {
     expect(idle.lit.has("H1")).toBe(false);
   });
 });
+
+// ---- E6: §3 outputs — light, motion, displays ----
+describe("E6 outputs", () => {
+  const D = (id: string, type: SolDevice["type"], params: Record<string, number> = {}): SolDevice => ({
+    id,
+    type,
+    name: id,
+    params,
+  });
+
+  it("LED conducts forward, lights, and reports ~20 mA", () => {
+    const led = D("LED1", "led", { vf: 2 });
+    const r = R("R1", 100);
+    const wires = [
+      w("w1", "V1", 1, "LED1", 0),
+      w("w2", "LED1", 1, "R1", 0),
+      w("w3", "R1", 1, "V1", 0),
+    ];
+    const res = simulate([V(5), led, r], wires, [], true);
+    expect(res.closed).toBe(true);
+    expect(res.lit.has("LED1")).toBe(true);
+    // i = (5 −2) /100.5
+    expect(res.readings.LED1.i).toBeCloseTo(3 / 100.5, 4);
+  });
+
+  it("LED blocks reverse bias (not lit)", () => {
+    const led = D("LED1", "led", { vf: 2 });
+    const r = R("R1", 100);
+    // cathode to the high side
+    const wires = [
+      w("w1", "V1", 1, "LED1", 1),
+      w("w2", "LED1", 0, "R1", 0),
+      w("w3", "R1", 1, "V1", 0),
+    ];
+    const res = simulate([V(5), led, r], wires, [], true);
+    expect(res.lit.has("LED1")).toBe(false);
+    expect(Math.abs(res.readings.LED1.i)).toBeLessThan(1e-5);
+  });
+
+  it("RGB LED lights only the driven channel (common cathode)", () => {
+    const rgb = D("RGB1", "rgb-led");
+    const r = R("R1", 220);
+    // R anode via resistor to +5 V; G/B anodes to GND; CC to GND
+    const wires = [
+      w("w1", "V1", 1, "R1", 0),
+      w("w2", "R1", 1, "RGB1", 0),
+      w("w3", "RGB1", 3, "V1", 0),
+      w("w4", "RGB1", 1, "V1", 0),
+      w("w5", "RGB1", 2, "V1", 0),
+    ];
+    const res = simulate([V(5), rgb, r], wires, [], true);
+    expect(res.faults).toEqual([]);
+    expect(res.lit.has("RGB1")).toBe(true);
+    expect(res.channels?.RGB1).toEqual([true, false, false]);
+  });
+
+  it("7-segment lights driven segments through PWL channels", () => {
+    const seg = D("SEG1", "seg7");
+    const r = R("R1", 330);
+    // segment a (term0) via resistor to +5 V; CC1 (term8) to GND; others idle
+    const wires = [
+      w("w1", "V1", 1, "R1", 0),
+      w("w2", "R1", 1, "SEG1", 0),
+      w("w3", "SEG1", 8, "V1", 0),
+    ];
+    const res = simulate([V(5), seg, r], wires, [], true);
+    expect(res.faults).toEqual([]);
+    expect(res.lit.has("SEG1")).toBe(true);
+    const ch = res.channels?.SEG1 ?? [];
+    expect(ch[0]).toBe(true);
+    expect(ch.slice(1, 7).every((c) => !c)).toBe(true);
+    // CC1 ↔ CC2 are tied inside the device
+    expect(res.readings.SEG1.tv?.[9]).toBeCloseTo(res.readings.SEG1.tv?.[8] ?? -1, 6);
+  });
+
+  it("NeoPixel powers its rail and ties DIN to DOUT", () => {
+    const np = D("NP1", "neopixel", { hue: 120 });
+    const wires = [w("w1", "V1", 1, "NP1", 0), w("w2", "NP1", 1, "V1", 0)];
+    const res = simulate([V(5), np], wires, [], true);
+    expect(res.lit.has("NP1")).toBe(true);
+    // data pass-through: DIN (term2) sits on the same node as DOUT (term3)
+    expect(res.readings.NP1.tv?.[3]).toBeCloseTo(res.readings.NP1.tv?.[2] ?? -1, 6);
+  });
+
+  it("IR remote only sources power while its button is pressed", () => {
+    const remote = D("IR1", "ir-remote", { btn: 0, v: 3 });
+    const lamp = H();
+    const wires = [w("w1", "IR1", 1, "H1", 0), w("w2", "H1", 1, "IR1", 0)];
+    const off = simulate([remote, lamp], wires, [], true);
+    expect(off.lit.has("H1")).toBe(false);
+    expect(Math.abs(off.readings.H1.i ?? 0)).toBeLessThan(1e-4);
+    const on = simulate([{ ...remote, params: { btn: 1, v: 3 } }, lamp], wires, [], true);
+    expect(on.lit.has("H1")).toBe(true);
+    expect(on.readings.H1.i).toBeGreaterThan(0.01);
+  });
+
+  it("bulb and servo light on their supply voltage", () => {
+    const bulb = D("BULB1", "bulb", { w: 40 });
+    const bw = [w("w1", "V1", 1, "BULB1", 0), w("w2", "BULB1", 1, "V1", 0)];
+    const b = simulate([V(24), bulb], bw, [], true);
+    expect(b.lit.has("BULB1")).toBe(true);
+    expect(b.readings.BULB1.i).toBeCloseTo(24 / (24 * 24 / 40), 3);
+
+    const srv = D("SV1", "servo", { angle: 45 });
+    const sw = [w("w1", "V1", 1, "SV1", 0), w("w2", "SV1", 1, "V1", 0), w("w3", "SV1", 2, "V1", 0)];
+    const s = simulate([V(5), srv], sw, [], true);
+    expect(s.faults).toEqual([]);
+    expect(s.lit.has("SV1")).toBe(true);
+  });
+
+  it("motors spin with voltage — DC, gearmotor and encoder", () => {
+    for (const type of ["motor-dc", "gearmotor", "motor-encoder"] as const) {
+      const m = D("M1", type);
+      const wires = [w("w1", "V1", 1, "M1", 0), w("w2", "M1", 1, "V1", 0)];
+      const res = simulate([V(24), m], wires, [], true);
+      expect(res.spin.has("M1"), type).toBe(true);
+    }
+  });
+
+  it("LCD backlight lights on5 V and buzzer finally buzzes", () => {
+    const lcd = D("LCD1", "lcd16x2");
+    // VDD (term1) to +5 V, VSS (term0) to ground
+    const l = simulate([V(5), lcd], [w("w1", "V1", 1, "LCD1", 1), w("w2", "LCD1", 0, "V1", 0)], [], true);
+    expect(l.lit.has("LCD1")).toBe(true);
+
+    const bz = D("BZ1", "buzzer");
+    const b = simulate([V(24), bz], [w("w1", "V1", 1, "BZ1", 0), w("w2", "BZ1", 1, "V1", 0)], [], true);
+    expect(b.lit.has("BZ1")).toBe(true);
+  });
+});

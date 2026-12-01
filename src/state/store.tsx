@@ -77,6 +77,17 @@ export type DeviceType =
   | "gas-sensor"
   | "keypad-4x4"
   | "dip-switch"
+  | "led"
+  | "rgb-led"
+  | "bulb"
+  | "neopixel"
+  | "neopixel-strip"
+  | "servo"
+  | "gearmotor"
+  | "motor-encoder"
+  | "ir-remote"
+  | "seg7"
+  | "lcd16x2"
   | "diode"
   | "zener"
   | "cap-polar"
@@ -171,6 +182,8 @@ export interface State {
   ladderOpen: boolean;
   /** latched overload trips — manual reset */
   tripped: Record<string, boolean>;
+  /** E6: LCD16×2 screen text per device — [line1, line2] */
+  texts: Record<string, [string, string]>;
 }
 
 export type Action =
@@ -200,7 +213,7 @@ export type Action =
   | { t: "flip" }
   | { t: "undo" }
   | { t: "redo" }
-  | { t: "open"; projectName: string; devices: Device[]; wires: Wire[]; id: string; program?: Program }
+  | { t: "open"; projectName: string; devices: Device[]; wires: Wire[]; id: string; program?: Program; texts?: Record<string, [string, string]> }
   | { t: "notice"; text: string | null }
   | { t: "tick" }
   | { t: "ladder" }
@@ -215,7 +228,8 @@ export type Action =
   | { t: "pgSetComment"; id: string; text: string }
   | { t: "pgSetPreset"; id: string; sec: number }
   | { t: "trip"; id: string }
-  | { t: "resetTrip"; id: string };
+  | { t: "resetTrip"; id: string }
+  | { t: "text"; id: string; line: 0 | 1; value: string };
 
 export const uid = (prefix: string) =>
   prefix + Math.random().toString(36).slice(2, 9);
@@ -278,6 +292,17 @@ const PREFIX: Record<DeviceType, string> = {
   "gas-sensor": "GS",
   "keypad-4x4": "KP",
   "dip-switch": "SW",
+  led: "LED",
+  "rgb-led": "RGB",
+  bulb: "HL",
+  neopixel: "NP",
+  "neopixel-strip": "NPS",
+  servo: "SM",
+  gearmotor: "MG",
+  "motor-encoder": "ME",
+  "ir-remote": "IR",
+  seg7: "SD",
+  "lcd16x2": "LCD",
   diode: "D",
   zener: "ZD",
   "cap-polar": "C",
@@ -491,6 +516,7 @@ export const initial: State = {
   plc: emptyIO(),
   ladderOpen: false,
   tripped: {},
+  texts: {},
 };
 
 function snap(s: State): DocSnap {
@@ -793,6 +819,12 @@ function base(state: State, a: Action): State {
         wireFrom: null,
         tripped: {},
       };
+    case "text": {
+      const cur = state.texts[a.id] ?? ["", ""];
+      const next: [string, string] = [...cur] as [string, string];
+      next[a.line] = a.value.slice(0, 16);
+      return { ...state, texts: { ...state.texts, [a.id]: next } };
+    }
     case "press":
       if (!state.running || state.pressed.includes(a.id)) return state;
       return { ...state, pressed: [...state.pressed, a.id] };
@@ -840,6 +872,7 @@ function base(state: State, a: Action): State {
         devices: a.devices,
         wires: a.wires,
         program: a.program ?? [],
+        texts: a.texts ?? {},
         plc: emptyIO(),
         selection: null,
         wireFrom: null,

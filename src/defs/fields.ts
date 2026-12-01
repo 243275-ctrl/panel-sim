@@ -164,6 +164,50 @@ export const PARAM_FIELDS: Record<string, ParamField[]> = {
   "keypad-4x4": [
     { kind: "hint", text: "Press a key below while the simulation runs — it bridges that key's row and column." },
   ],
+  // -- §3 outputs (E6) --
+  led: [
+    {
+      key: "color",
+      kind: "select",
+      label: "Colour",
+      options: [
+        { value: 0, label: "Red" },
+        { value: 1, label: "Green" },
+        { value: 2, label: "Yellow" },
+        { value: 3, label: "Blue" },
+        { value: 4, label: "White" },
+        { value: 5, label: "Amber" },
+      ],
+      def: 0,
+      live: true,
+    },
+    { key: "vf", kind: "number", label: "Forward voltage", unit: "V", min: 0.5, max: 4, step: 0.1, def: 2 },
+  ],
+  "rgb-led": [
+    { kind: "hint", text: "Drive R / G / B anodes (common cathode to GND) — the lit colour follows the conducting channels." },
+  ],
+  bulb: [{ key: "w", kind: "number", label: "Power", unit: "W", min: 1, max: 500, def: 40 }],
+  neopixel: [{ key: "hue", kind: "slider", label: "Colour hue", min: 0, max: 360, step: 1, def: 0, unit: "°", live: true }],
+  "neopixel-strip": [{ key: "hue", kind: "slider", label: "Colour hue", min: 0, max: 360, step: 1, def: 200, unit: "°", live: true }],
+  servo: [{ key: "angle", kind: "slider", label: "Angle", min: 0, max: 180, step: 1, def: 90, unit: "°", live: true }],
+  gearmotor: [{ key: "ratio", kind: "number", label: "Gear ratio", unit: ":1", min: 1, max: 500, def: 30 }],
+  "motor-encoder": [{ key: "ppr", kind: "number", label: "Pulses / rev", unit: "ppr", min: 1, max: 1024, def: 16 }],
+  "ir-remote": [
+    {
+      key: "btn",
+      kind: "select",
+      label: "Button",
+      options: [
+        { value: 0, label: "Released (off)" },
+        { value: 1, label: "Pressed (transmit)" },
+      ],
+      def: 0,
+      live: true,
+    },
+    { key: "v", kind: "number", label: "Battery", unit: "V", min: 1, max: 12, step: 0.5, def: 3 },
+  ],
+  seg7: [{ kind: "hint", text: "Common cathodes to GND; drive segment anodes a…dp to light them. CC1/CC2 are tied together." }],
+  "lcd16x2": [{ kind: "hint", text: "Power VSS/GND + VDD; set the two text lines in the panel below. Control/data pins are pass-through." }],
   // -- controls hint --
   button: [
     {
@@ -176,6 +220,7 @@ export const PARAM_FIELDS: Record<string, ParamField[]> = {
 /** Types whose properties panel keeps custom JSX (documented, not schema). */
 export const SPECIAL_PANELS = [
   "keypad-4x4",
+  "lcd16x2",
   "vfd",
   "plc",
   "proximity-sensor",

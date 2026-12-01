@@ -39,6 +39,8 @@ export interface SimResult {
   energized: Set<string>;
   /** motors with applied voltage (spinning) */
   spin: Set<string>;
+  /** E6: per-channel conduction (rgb-led R/G/B, seg7 segments) */
+  channels?: Record<string, boolean[]>;
   /** linked aux/contact switch final state after settling */
   switches: Record<string, boolean>;
 }
@@ -144,6 +146,17 @@ const MODELLED: DeviceType[] = [
   "gas-sensor",
   "keypad-4x4",
   "dip-switch",
+  "led",
+  "rgb-led",
+  "bulb",
+  "neopixel",
+  "neopixel-strip",
+  "servo",
+  "gearmotor",
+  "motor-encoder",
+  "ir-remote",
+  "seg7",
+  "lcd16x2",
   "pt100",
   "plc",
   "terminal-block",
@@ -222,14 +235,26 @@ export function simulate(
     touched.add(termKey(w.a.dev, w.a.term));
     touched.add(termKey(w.b.dev, w.b.term));
   }
-  const bigModule = (t: string) =>
-    t === "plc" || t === "vfd" || t === "keypad-4x4" || t === "dip-switch";
+  // terminals that may stay unwired: module I/O, optional data/backlight pins
+  const optionalTerm = (type: DeviceType, t: number): boolean => {
+    if (
+      type === "plc" ||
+      type === "vfd" ||
+      type === "keypad-4x4" ||
+      type === "dip-switch" ||
+      type === "motor-encoder" ||
+      type === "neopixel" ||
+      type === "neopixel-strip" ||
+      type === "lcd16x2"
+    )
+      return t >= 2;
+    if (type === "seg7") return t !== 8; // require CC1 only (CC2 tied internally)
+    return false;
+  };
   for (const d of devices) {
     const n = termCountOfDev(d);
     for (let t = 0; t < n; t++)
-      if (!touched.has(termKey(d.id, t))) {
-        // multi-terminal modules: only require the main pair + note I/O wiring
-        if (bigModule(d.type) && t >= 2) continue;
+      if (!touched.has(termKey(d.id, t)) && !optionalTerm(d.type, t)) {
         faults.push(`${d.name}: terminal ${t + 1} not connected`);
       }
   }
@@ -257,6 +282,7 @@ export function simulate(
     fault?: string;
     state?: Record<string, { vc?: number; il?: number }>;
     conducting?: Record<string, boolean>;
+    channels?: Record<string, boolean[]>;
   } = { ok: false, readings: {} };
   for (let iter = 0; iter < 5; iter++) {
     nodal = solveNodal(devices, wires, pressed, running, {
@@ -291,8 +317,7 @@ export function simulate(
     (isShort(d, pressed, running, switches) ||
       isResistive(d) ||
       d.type === "inductor" ||
-      ((d.type === "diode" || d.type === "zener") &&
-        nodal.conducting?.[d.id] === true) ||
+      nodal.conducting?.[d.id] === true || // any PWL channel on (diode/zener/led/rgb/seg7)
       (d.type === "vfd" && runMap[d.id] === true));
   for (const d of devices) {
     if (bridges(d)) uf.union(termKey(d.id, 0), termKey(d.id, 1));
@@ -341,21 +366,51 @@ export function simulate(
 
   // device states from readings
   if (nodal.ok) {
+    const conducting = nodal.conducting ?? {};
     for (const d of devices) {
-      if (d.type === "lamp" || d.type === "lamp-amber") {
-        if (Math.abs(readings[d.id]?.v ?? 0) > 0.05) lit.add(d.id);
+      const v = Math.abs(readings[d.id]?.v ?? 0);
+      if (d.type === "lamp" || d.type === "lamp-amber" || d.type === "bulb") {
+        if (v > 0.05) lit.add(d.id);
       }
-      if (COIL_TYPES.includes(d.type) && Math.abs(readings[d.id]?.v ?? 0) > 12)
-        energized.add(d.id);
+      if (d.type === "buzzer" || d.type === "beacon") {
+        if (v > 0.05) lit.add(d.id); // audible/rotating alarm active
+      }
+      // E6: LED family lights when its PWL channel conducts
+      if (d.type === "led" || d.type === "rgb-led" || d.type === "seg7") {
+        if (conducting[d.id]) lit.add(d.id);
+      }
+      // E6: powered modules read their supply rail
+      if (d.type === "neopixel" || d.type === "neopixel-strip") {
+        if (v > 2) lit.add(d.id);
+      }
+      if (d.type === "servo" && v > 2) lit.add(d.id); // power LED
+      if (d.type === "lcd16x2" && v > 4) lit.add(d.id); // backlight
+      if (d.type === "ir-remote" && (d.params.btn ?? 0) === 1) lit.add(d.id);
+      if (COIL_TYPES.includes(d.type) && v > 12) energized.add(d.id);
       if (
-        (d.type === "motor" || d.type === "motor-1ph" || d.type === "motor-dc") &&
-        Math.abs(readings[d.id]?.v ?? 0) > 10
+        (d.type === "motor" ||
+          d.type === "motor-1ph" ||
+          d.type === "motor-dc" ||
+          d.type === "gearmotor" ||
+          d.type === "motor-encoder") &&
+        v > 10
       )
         spin.add(d.id);
     }
   }
 
-  return { lit, live, current, faults, closed, readings, energized, spin, switches };
+  return {
+    lit,
+    live,
+    current,
+    faults,
+    closed,
+    readings,
+    energized,
+    spin,
+    switches,
+    channels: nodal.channels,
+  };
 }
 
 /** one PLC scan: electrical image → inputs → ladder → outputs.

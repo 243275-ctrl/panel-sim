@@ -262,16 +262,24 @@ export function DeviceArt({
   lit,
   readout,
   io,
+  params,
+  chans,
+  text,
+  spin,
 }: {
   type: DeviceType;
   lit?: boolean;
   readout?: Readout;
   io?: IoLights;
+  params?: Record<string, number>;
+  chans?: boolean[];
+  text?: [string, string];
+  spin?: boolean;
 }) {
   return (
     <g>
       <ArtDefs />
-      <Body type={type} lit={lit} readout={readout} io={io} />
+      <Body type={type} lit={lit} readout={readout} io={io} params={params} chans={chans} text={text} spin={spin} />
     </g>
   );
 }
@@ -281,11 +289,19 @@ function Body({
   lit,
   readout,
   io,
+  params,
+  chans,
+  text,
+  spin,
 }: {
   type: DeviceType;
   lit?: boolean;
   readout?: Readout;
   io?: IoLights;
+  params?: Record<string, number>;
+  chans?: boolean[];
+  text?: [string, string];
+  spin?: boolean;
 }) {
   switch (type) {
     case "source":
@@ -1189,6 +1205,338 @@ function Body({
           ))}
         </g>
       );
+    case "led": {
+      const colors = ["#ff3b30", "#22c55e", "#ffd60a", "#3b82f6", "#f5f5f5", "#ff9500"];
+      const c = colors[Math.min(5, Math.max(0, Math.round(params?.color ?? 0)))];
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={4} x2={-5} y2={10} stroke="url(#ps-metal-h)" strokeWidth="2.2" />
+          <line x1={23} y1={4} x2={5} y2={10} stroke="url(#ps-metal-h)" strokeWidth="2.2" />
+          {lit && <circle cx={0} cy={-4} r={13} fill={c} opacity={0.35} filter="url(#ps-glow)" />}
+          <g filter="url(#ps-sh-s)">
+            <path
+              d="M -8 4 A 8 8 0 0 1 8 4 L 8 8 L -8 8 Z"
+              fill={c}
+              opacity={lit ? 1 : 0.7}
+              stroke={C.dark}
+              strokeWidth="1.4"
+            />
+            <path d="M -5 -3 Q 0 -7 5 -3" stroke={C.white} strokeWidth="1.3" fill="none" opacity="0.75" />
+            <rect x={-8} y={7} width={16} height={3} fill="#b9bec6" stroke={C.dark} strokeWidth="1" />
+          </g>
+          <text x={0} y={16} fontSize="5" textAnchor="middle" fill={C.dark} fontWeight="bold">LED</text>
+        </g>
+      );
+    }
+    case "rgb-led": {
+      const cols = ["#ff3b30", "#22c55e", "#3b82f6"];
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          {[[-6, 2], [0, -4], [6, 2]].map(([lx, ly], i) => (
+            <line
+              key={`l${i}`}
+              x1={lx * 2.6}
+              y1={ly * 1.4 + 8}
+              x2={lx * 3.4}
+              y2={12}
+              stroke="url(#ps-metal-h)"
+              strokeWidth="1.8"
+            />
+          ))}
+          <g filter="url(#ps-sh-s)">
+            <path d="M -9 5 A 9 9 0 0 1 9 5 L 9 9 L -9 9 Z" fill="#20242a" stroke={C.dark} strokeWidth="1.4" />
+            {cols.map((c, i) => (
+              <circle
+                key={c}
+                cx={[-4.5, 0, 4.5][i]}
+                cy={[1.5, -2.5, 1.5][i]}
+                r={3.1}
+                fill={c}
+                opacity={chans?.[i] ? 1 : 0.28}
+                stroke={C.dark}
+                strokeWidth="0.8"
+              />
+            ))}
+            <path d="M -6 -4 Q 0 -8 6 -4" stroke={C.white} strokeWidth="1.2" fill="none" opacity="0.6" />
+          </g>
+          <rect x={-2} y={-31} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+          <rect x={-2} y={24} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+          <text x={0} y={18} fontSize="5" textAnchor="middle" fill={C.dark} fontWeight="bold">RGB</text>
+        </g>
+      );
+    }
+    case "bulb":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <line x1={-23} y1={6} x2={-6} y2={12} stroke="url(#ps-metal-h)" strokeWidth="2.2" />
+          <line x1={23} y1={6} x2={6} y2={12} stroke="url(#ps-metal-h)" strokeWidth="2.2" />
+          {lit && <circle cx={0} cy={-6} r={16} fill="#ffd48a" opacity={0.4} filter="url(#ps-glow)" />}
+          <g filter="url(#ps-sh-s)">
+            <circle cx={0} cy={-6} r={11} fill={lit ? "#ffe6b8" : "#cfd8e3"} opacity={0.92} stroke={C.dark} strokeWidth="1.4" />
+            <path
+              d="M -3 -6 L -1.5 -1 L 0 -6 L 1.5 -1 L 3 -6"
+              stroke={lit ? "#ff8c1a" : "#8b929b"}
+              strokeWidth="1.3"
+              fill="none"
+            />
+            <rect x={-5} y={4} width={10} height={9} rx={1.5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.2" />
+            {[0, 1, 2].map((i) => (
+              <path key={i} d={`M -5 ${6 + i * 2.6} L 5 ${6 + i * 2.6}`} stroke={C.dark} strokeWidth="0.9" />
+            ))}
+          </g>
+          <text x={0} y={21} fontSize="5" textAnchor="middle" fill={C.dark} fontWeight="bold">24V</text>
+        </g>
+      );
+    case "neopixel":
+    case "neopixel-strip": {
+      const strip = type === "neopixel-strip";
+      const hue = Math.round(params?.hue ?? 0);
+      const col = `hsl(${hue} 80% 55%)`;
+      const n = strip ? 8 : 1;
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect
+              x={strip ? -30 : -14}
+              y={-7}
+              width={strip ? 60 : 28}
+              height={14}
+              rx={2}
+              fill="#171a1f"
+              stroke={C.black}
+              strokeWidth="1.4"
+            />
+            {Array.from({ length: n }, (_, i) => (
+              <g key={i}>
+                <rect
+                  x={(strip ? -26 + i * 7 : -5) }
+                  y={-4}
+                  width={strip ? 5.4 : 10}
+                  height={8}
+                  rx={1}
+                  fill={lit ? col : "#3a3f46"}
+                  stroke={C.dark}
+                  strokeWidth="0.8"
+                />
+                {lit && (
+                  <rect
+                    x={(strip ? -26 + i * 7 : -5)}
+                    y={-4}
+                    width={strip ? 5.4 : 10}
+                    height={8}
+                    rx={1}
+                    fill={col}
+                    opacity={0.5}
+                    filter="url(#ps-glow)"
+                  />
+                )}
+              </g>
+            ))}
+            <rect x={strip ? -30 : -14} y={-7} width={4} height={14} rx={1} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.8" />
+          </g>
+          <rect x={-2} y={-31} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+          <rect x={-2} y={24} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+          <text x={0} y={14} fontSize="5" textAnchor="middle" fill={C.dark} fontWeight="bold">
+            {strip ? "8×WS2812" : "WS2812"}
+          </text>
+        </g>
+      );
+    }
+    case "servo": {
+      const ang = Math.max(0, Math.min(180, params?.angle ?? 90));
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh-s)">
+            <rect x={-14} y={-14} width={28} height={30} rx={2.5} fill="#1f2d5a" stroke={C.black} strokeWidth="1.5" />
+            <rect x={-10} y={-10} width={20} height={9} rx={1.5} fill="#16213f" stroke={C.dark} strokeWidth="1" />
+            <circle cx={0} cy={-16} r={4.5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.3" />
+            <g transform={`rotate(${ang - 90} 0 -16)`}>
+              <rect x={-1.6} y={-30} width={3.2} height={15} rx={1.6} fill="#d8dce2" stroke={C.dark} strokeWidth="1" />
+              <circle cx={0} cy={-30} r={2.2} fill="#9aa2ab" stroke={C.dark} strokeWidth="0.9" />
+            </g>
+            <circle cx={9} cy={12} r={2} fill={lit ? "#22c55e" : "#3a3f46"} stroke={C.dark} strokeWidth="0.8" />
+            <text x={-6} y={13} fontSize="5.5" fill="#9fb4e8" fontFamily="monospace" fontWeight="bold">
+              {ang}°
+            </text>
+          </g>
+          <rect x={-2} y={-31} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+        </g>
+      );
+    }
+    case "gearmotor":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-24} y={-11} width={24} height={22} rx={3} fill="url(#ps-blue)" stroke={C.darker} strokeWidth="1.6" />
+            <path d="M -24 -5 L -24 5" stroke={C.white} strokeWidth="1.4" opacity="0.4" />
+            <rect x={-1} y={-9} width={17} height={18} rx={2} fill="url(#ps-dark)" stroke={C.black} strokeWidth="1.4" />
+            <circle cx={18} cy={0} r={4.5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.3" />
+            <rect x={20} y={-1.6} width={8} height={3.2} rx={1.4} fill="#c6ccd4" stroke={C.dark} strokeWidth="1" />
+            <text x={7} y={15.5} fontSize="5" textAnchor="middle" fill="#cfd4da" fontWeight="bold">
+              {Math.round(params?.ratio ?? 30)}:1
+            </text>
+          </g>
+        </g>
+      );
+    case "motor-encoder":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-8} y={-11} width={26} height={22} rx={3} fill="url(#ps-blue)" stroke={C.darker} strokeWidth="1.6" />
+            <path d="M -8 -5 L -8 5" stroke={C.white} strokeWidth="1.4" opacity="0.4" />
+            <rect x={-24} y={-9} width={16} height={18} rx={2.5} fill="#2b2f36" stroke={C.black} strokeWidth="1.4" />
+            <circle cx={-16} cy={0} r={5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.2" />
+            {spin && (
+              <g stroke={C.amber} strokeWidth="1.4" fill="none">
+                <path d="M -24 -6 L -20 -6 L -20 -3 L -16 -3" opacity="0.95" />
+                <path d="M -24 0 L -20 0 L -20 3 L -16 3" opacity="0.55" />
+              </g>
+            )}
+            <circle cx={-21} cy={6.5} r={1.7} fill={spin ? "#22c55e" : "#3a3f46"} stroke={C.dark} strokeWidth="0.7" />
+            <circle cx={-16} cy={6.5} r={1.7} fill={spin ? "#ffd60a" : "#3a3f46"} stroke={C.dark} strokeWidth="0.7" />
+            <rect x={18} y={-1.6} width={8} height={3.2} rx={1.4} fill="#c6ccd4" stroke={C.dark} strokeWidth="1" />
+          </g>
+          <text x={-16} y={15} fontSize="4.6" textAnchor="middle" fill={C.dark} fontWeight="bold">ENC</text>
+          <rect x={-2} y={-31} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+          <rect x={-2} y={24} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+        </g>
+      );
+    case "ir-remote":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-12} y={-24} width={24} height={44} rx={5} fill="#1b1e23" stroke={C.black} strokeWidth="1.5" />
+            <circle cx={0} cy={-17} r={5} fill={lit ? "#6b21a8" : "#2b2f36"} stroke={C.dark} strokeWidth="1.2" />
+            {lit && (
+              <g stroke="#c084fc" strokeWidth="1.4" fill="none" opacity="0.9">
+                <path d="M -7 -22 q 7 -6 14 0" />
+                <path d="M -9 -26 q 9 -8 18 0" opacity="0.6" />
+              </g>
+            )}
+            <rect x={-7} y={-8} width={14} height={9} rx={2} fill={lit ? "#22c55e" : "#3a3f46"} stroke={C.dark} strokeWidth="1.1" />
+            {[0, 1, 2].map((i) => (
+              <circle key={i} cx={-4 + i * 4} cy={7} r={1.8} fill="#4b5563" stroke={C.dark} strokeWidth="0.7" />
+            ))}
+            {[0, 1].map((i) => (
+              <circle key={`b${i}`} cx={-4 + i * 8} cy={14} r={2.6} fill="url(#ps-body)" stroke={C.dark} strokeWidth="1" />
+            ))}
+            <text x={0} y={21.5} fontSize="4.6" textAnchor="middle" fill="#9aa2ab" fontWeight="bold">IR TX</text>
+          </g>
+        </g>
+      );
+    case "seg7": {
+      // segment layout:0a,1b,2c,3d,4e,5f,6g,7dp — lit per PWL channel
+      const seg = (i: number) => (chans?.[i] ? "#ff4d4f" : "#3a1a1c");
+      const glow = (i: number) => (chans?.[i] ? "#ff4d4f" : "transparent");
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-14} y={-19} width={28} height={38} rx={2.5} fill="#17191d" stroke={C.black} strokeWidth="1.6" />
+            {/* a b c d e f g + dp */}
+            <rect x={-7} y={-15} width={14} height={3.4} rx={1.4} fill={seg(0)} />
+            <rect x={4.6} y={-13} width={3.4} height={12} rx={1.4} fill={seg(1)} />
+            <rect x={4.6} y={3} width={3.4} height={12} rx={1.4} fill={seg(2)} />
+            <rect x={-7} y={12.6} width={14} height={3.4} rx={1.4} fill={seg(3)} />
+            <rect x={-8} y={3} width={3.4} height={12} rx={1.4} fill={seg(4)} />
+            <rect x={-8} y={-13} width={3.4} height={12} rx={1.4} fill={seg(5)} />
+            <rect x={-7} y={-1.7} width={14} height={3.4} rx={1.4} fill={seg(6)} />
+            <circle cx={9.5} cy={13.5} r={2} fill={seg(7)} />
+            {chans?.some((c, i) => i < 8 && c) && (
+              <rect x={-14} y={-19} width={28} height={38} rx={2.5} fill={glow(0)} opacity={0.14} filter="url(#ps-glow)" />
+            )}
+          </g>
+          {/* terminal pins at terminalPos spots: sides + top4 + bottom4 */}
+          {[-18, -6, 6, 18].map((x) => (
+            <g key={`t${x}`}>
+              <rect x={x - 2} y={-31} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+              <circle cx={x} cy={-30} r={3} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.1" />
+            </g>
+          ))}
+          {[-18, -6, 6, 18].map((x) => (
+            <g key={`b${x}`}>
+              <rect x={x - 2} y={24} width={4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+              <circle cx={x} cy={30} r={3} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.1" />
+            </g>
+          ))}
+          <text x={0} y={26.5} fontSize="4.6" textAnchor="middle" fill="#9aa2ab" fontWeight="bold">CC</text>
+        </g>
+      );
+    }
+    case "lcd16x2": {
+      const l1 = text?.[0] ?? "HD44780";
+      const l2 = text?.[1] ?? "16×2 LCD";
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-32} y={-20} width={64} height={40} rx={2.5} fill="#1e4d3a" stroke={C.black} strokeWidth="1.6" />
+            <rect
+              x={-26}
+              y={-14}
+              width={52}
+              height={24}
+              rx={2}
+              fill={lit ? "#9ef01a" : "#2c4a24"}
+              stroke={C.black}
+              strokeWidth="1.3"
+            />
+            <rect x={-26} y={-14} width={52} height={7} rx={2} fill={C.white} opacity={0.12} />
+            <text
+              x={0}
+              y={-4}
+              fontSize="7"
+              textAnchor="middle"
+              fill={lit ? "#0b3d0b" : "#4a6b3f"}
+              fontFamily="monospace"
+              fontWeight="bold"
+            >
+              {l1.slice(0, 16)}
+            </text>
+            <text
+              x={0}
+              y={6}
+              fontSize="7"
+              textAnchor="middle"
+              fill={lit ? "#0b3d0b" : "#4a6b3f"}
+              fontFamily="monospace"
+              fontWeight="bold"
+            >
+              {l2.slice(0, 16)}
+            </text>
+            <rect x={-30} y={14} width={60} height={4} rx={1.5} fill="#12301f" stroke={C.dark} strokeWidth="0.8" />
+            <text x={0} y={17} fontSize="4.4" textAnchor="middle" fill="#7dd3a0" fontFamily="monospace">
+              {lit ? " backlight on" : ""}
+            </text>
+          </g>
+          {/*16 pins: sides + top7 + bottom7 (terminalPos) */}
+          {[-18, -12, -6, 0, 6, 12, 18].map((x) => (
+            <g key={`p${x}`}>
+              <rect x={x - 1.7} y={-31} width={3.4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+              <rect x={x - 1.7} y={24} width={3.4} height={7} fill="url(#ps-metal-h)" stroke={C.dark} strokeWidth="1" />
+            </g>
+          ))}
+        </g>
+      );
+    }
     case "inductor":
       return (
         <g>

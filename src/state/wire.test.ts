@@ -385,3 +385,24 @@ describe("auto-colour on create + clipboard bends (G4/G9)", () => {
     expect(s.wires[1].color).toBe(s.wireClipboard?.color);
   });
 });
+
+describe("E6 LCD texts (optional field)", () => {
+  const D1 = { id: "D1", type: "lcd16x2" as const, name: "LCD1", x: 0, y: 0, params: {} };
+  it("serialize keeps screen text and parse round-trips it", () => {
+    const out = serialize([D1], [], "T", undefined, undefined, { D1: ["Hello", "World"] });
+    const res = parseAndValidate(out);
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.doc.texts?.D1).toEqual(["Hello", "World"]);
+  });
+  it("rejects malformed texts", () => {
+    const doc = JSON.parse(serialize([D1], [], "T"));
+    doc.texts = { D1: ["only-one"] };
+    const res = parseAndValidate(JSON.stringify(doc));
+    expect(res.ok).toBe(false);
+  });
+  it("older files without texts still load", () => {
+    const res = parseAndValidate(serialize([D1], [], "T"));
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.doc.texts).toBeUndefined();
+  });
+});

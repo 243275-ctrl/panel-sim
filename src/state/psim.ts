@@ -20,6 +20,8 @@ export interface PsimDoc {
   annotations: unknown[];
   /** ladder program (M3) — optional so v1 files without one still load */
   program?: Program;
+  /** E6: LCD screen text — optional so older files still load */
+  texts?: Record<string, [string, string]>;
 }
 
 export const DEVICE_TYPES: DeviceType[] = [
@@ -80,6 +82,17 @@ export const DEVICE_TYPES: DeviceType[] = [
   "gas-sensor",
   "keypad-4x4",
   "dip-switch",
+  "led",
+  "rgb-led",
+  "bulb",
+  "neopixel",
+  "neopixel-strip",
+  "servo",
+  "gearmotor",
+  "motor-encoder",
+  "ir-remote",
+  "seg7",
+  "lcd16x2",
   "diode",
   "zener",
   "cap-polar",
@@ -123,6 +136,7 @@ export function serialize(
   projectName: string,
   prev?: PsimMeta,
   program?: Program,
+  texts?: Record<string, [string, string]>,
 ): string {
   const now = new Date().toISOString();
   const doc: PsimDoc = {
@@ -137,6 +151,14 @@ export function serialize(
     wires,
     annotations: [],
     program: program && program.length ? program : undefined,
+    texts:
+      texts && Object.keys(texts).length
+        ? Object.fromEntries(
+            Object.entries(texts).filter(
+              ([, v]) => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "string"),
+            ),
+          )
+        : undefined,
   };
   return JSON.stringify(doc, null, 2);
 }
@@ -197,6 +219,14 @@ export function parseAndValidate(text: string): ParseResult {
   if (d.schema_version !== SCHEMA_VERSION)
     errors.push(`Unsupported schema_version: ${String(d.schema_version)}`);
   if (typeof d.meta?.name !== "string") errors.push("meta.name missing");
+  if (d.texts !== undefined) {
+    if (typeof d.texts !== "object" || d.texts === null || Array.isArray(d.texts))
+      errors.push("texts must be an object");
+    else
+      for (const [id, v] of Object.entries(d.texts))
+        if (!Array.isArray(v) || v.length !== 2 || v.some((x) => typeof x !== "string"))
+          errors.push(`texts[\"${id}\"] must be [string, string]`);
+  }
   if (!Array.isArray(d.devices)) errors.push("devices missing");
   if (!Array.isArray(d.wires)) errors.push("wires missing");
   if (errors.length) return { ok: false, errors };
@@ -287,6 +317,7 @@ export function parseAndValidate(text: string): ParseResult {
       wires: d.wires as Wire[],
       annotations: [],
       program,
+      texts: d.texts,
     },
   };
 }

@@ -30,6 +30,10 @@ export interface GlDevice {
   pressed: boolean;
   energized: boolean;
   params: Record<string, number>;
+  /** E6: spinning motors (encoder pulse LEDs), channel bits (rgb/seg7), LCD text */
+  spin?: boolean;
+  chans?: boolean[];
+  text?: [string, string];
 }
 
 type Model = (g: THREE.Group, d: GlDevice, sx: number) => void;
@@ -793,6 +797,359 @@ const models: Record<string, Model> = {
       bot.position.set(x, 19, 1);
       g.add(bot);
     }
+  },
+
+  // ---- §3 outputs (E6): light, motion, displays ----
+  led: (g, d, sx) => {
+    const colors = ["#ff3b30", "#22c55e", "#ffd60a", "#3b82f6", "#f5f5f5", "#ff9500"];
+    const c = colors[Math.min(5, Math.max(0, Math.round(d.params.color ?? 0)))];
+    g.add(pinX(sx * -30, sx * -6, 0, 3, 1.1, METAL()));
+    g.add(pinX(sx * 6, sx * 30, 0, 3, 1.1, METAL()));
+    const domeMat = freshMat(c, {
+      rough: 0.2,
+      emissive: d.lit ? c : "#000000",
+    });
+    domeMat.emissiveIntensity = d.lit ? 0.9 : 0;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(6.5, 20, 14), domeMat);
+    dome.scale.z = 0.75;
+    dome.position.z = 4.6;
+    g.add(dome);
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.4, 5.4, 2.4, 18),
+      mat("#b9bec6", { rough: 0.4 }),
+    );
+    collar.rotation.x = Math.PI / 2;
+    collar.position.z = 1.6;
+    g.add(collar);
+  },
+
+  "rgb-led": (g, d, sx) => {
+    g.add(pinX(sx * -30, sx * -7, 0, 2, 1, METAL()));
+    g.add(pinX(sx * 7, sx * 30, 0, 2, 1, METAL()));
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 14, 10), METAL());
+    top.position.set(0, -24, 1);
+    g.add(top);
+    const bot = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 14, 10), METAL());
+    bot.position.set(0, 24, 1);
+    g.add(bot);
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(7, 20, 14),
+      mat("#20242a", { rough: 0.35 }),
+    );
+    shell.scale.z = 0.75;
+    shell.position.z = 4.4;
+    g.add(shell);
+    const cols = ["#ff3b30", "#22c55e", "#3b82f6"];
+    const pos: [number, number][] = [
+      [-3.2, 1.4],
+      [0, -2.2],
+      [3.2, 1.4],
+    ];
+    cols.forEach((c, i) => {
+      const on = d.chans?.[i];
+      const m = freshMat(c, { rough: 0.25, emissive: on ? c : "#0a0a0a" });
+      m.emissiveIntensity = on ? 1 : 0.06;
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 10), m);
+      dot.scale.z = 0.5;
+      dot.position.set(pos[i][0], pos[i][1], 8.4);
+      g.add(dot);
+    });
+  },
+
+  bulb: (g, d, sx) => {
+    g.add(pinX(sx * -30, sx * -5, 0, 3, 1.1, METAL()));
+    g.add(pinX(sx * 5, sx * 30, 0, 3, 1.1, METAL()));
+    const glass = new THREE.Mesh(
+      new THREE.SphereGeometry(8.5, 22, 16),
+      freshMat("#dfe6ec", {
+        rough: 0.15,
+        emissive: d.lit ? "#ffd48a" : "#000000",
+      }),
+    );
+    glass.material.emissiveIntensity = d.lit ? 0.85 : 0;
+    glass.scale.z = 1.05;
+    glass.position.set(0, -3, 6.5);
+    g.add(glass);
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.6, 4.2, 6, 18),
+      mat("#b98a3a", { metal: 0.3, rough: 0.5 }),
+    );
+    base.rotation.x = Math.PI / 2;
+    base.position.set(0, -3, 1.2);
+    g.add(base);
+    const fil = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.5, 0.5),
+      freshMat(d.lit ? "#ff8c1a" : "#8b929b", { rough: 0.5, emissive: d.lit ? "#ff8c1a" : "#000000" }),
+    );
+    fil.position.set(0, -3, 6.5);
+    g.add(fil);
+  },
+
+  neopixel: (g, d, sx) => {
+    g.add(roundedBox(22, 13, 3, 1.4, mat("#171a1f", { rough: 0.7 })));
+    const hue = (d.params.hue ?? 0) / 360;
+    const col = new THREE.Color().setHSL(hue, 0.8, 0.55);
+    const dieMat = freshMat("#000000", {
+      rough: 0.3,
+      emissive: d.lit ? `#${col.getHexString()}` : "#000000",
+    });
+    dieMat.emissiveIntensity = d.lit ? 1.2 : 0.05;
+    const die = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 1.8), dieMat);
+    die.position.z = 2.4;
+    g.add(die);
+    g.add(pinX(sx * -30, sx * -11, 0, 1, 1, METAL()));
+    g.add(pinX(sx * 11, sx * 30, 0, 1, 1, METAL()));
+    for (const yy of [-24, 24]) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 14, 10), METAL());
+      pin.position.set(0, yy, 1);
+      g.add(pin);
+    }
+    const tag = labelPlane("WS2812", 14, 3.6, { fg: "#9aa2ab", size: 26 });
+    tag.position.set(0, -4.6, 1.7);
+    g.add(tag);
+  },
+
+  "neopixel-strip": (g, d, sx) => {
+    g.add(roundedBox(58, 12, 2.6, 1.2, mat("#171a1f", { rough: 0.7 })));
+    const hue = (d.params.hue ?? 0) / 360;
+    const col = new THREE.Color().setHSL(hue, 0.8, 0.55);
+    for (let i = 0; i < 8; i++) {
+      const dieMat = freshMat("#000000", {
+        rough: 0.3,
+        emissive: d.lit ? `#${col.getHexString()}` : "#000000",
+      });
+      dieMat.emissiveIntensity = d.lit ? 1.15 : 0.05;
+      const die = new THREE.Mesh(new THREE.BoxGeometry(5, 5.4, 1.6), dieMat);
+      die.position.set(-24.5 + i * 7, 0, 2.2);
+      g.add(die);
+    }
+    g.add(pinX(sx * -30, sx * -29, 0, 1, 1, METAL()));
+    g.add(pinX(sx * 29, sx * 30, 0, 1, 1, METAL()));
+    for (const yy of [-24, 24]) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 12, 10), METAL());
+      pin.position.set(0, yy, 1);
+      g.add(pin);
+    }
+    const tag = labelPlane("8×5050", 16, 3.6, { fg: "#9aa2ab", size: 26 });
+    tag.position.set(0, -4.2, 1.5);
+    g.add(tag);
+  },
+
+  servo: (g, d, sx) => {
+    g.add(pinX(sx * -30, sx * -12, 0, 0, 1, METAL()));
+    g.add(pinX(sx * 12, sx * 30, 0, 0, 1, METAL()));
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 14, 10), METAL());
+    top.position.set(0, -24, 1);
+    g.add(top);
+    g.add(roundedBox(24, 26, 9, 2, mat("#1f2d5a", { rough: 0.6 })));
+    const spline = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.4, 3.4, 3, 16),
+      mat("#c6ccd4", { metal: 0.3, rough: 0.4 }),
+    );
+    spline.position.set(0, -9, 5.5);
+    g.add(spline);
+    // horn rotates with the angle parameter
+    const ang = ((d.params.angle ?? 90) - 90) * (Math.PI / 180);
+    const horn = new THREE.Group();
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 13, 1.4),
+      mat("#d8dce2", { rough: 0.5 }),
+    );
+    arm.position.y = -6;
+    horn.add(arm);
+    horn.position.set(0, -9, 7);
+    horn.rotation.z = ang;
+    g.add(horn);
+    const ledMat = freshMat("#22c55e", { rough: 0.3, emissive: d.lit ? "#22c55e" : "#062d16" });
+    ledMat.emissiveIntensity = d.lit ? 1 : 0.1;
+    const led = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), ledMat);
+    led.position.set(8, 9, 4.7);
+    g.add(led);
+    const tag = labelPlane(`${Math.round(d.params.angle ?? 90)}°`, 9, 4, { fg: "#9fb4e8", size: 30 });
+    tag.position.set(-5, 8.4, 4.7);
+    g.add(tag);
+  },
+
+  gearmotor: (g, d, sx) => {
+    g.add(pinX(sx * -30, sx * -14, 0, 0, 1.1, METAL()));
+    g.add(pinX(sx * 14, sx * 30, 0, 0, 1.1, METAL()));
+    const can = new THREE.Mesh(
+      new THREE.CylinderGeometry(8, 8, 18, 20),
+      mat("#33507e", { rough: 0.55 }),
+    );
+    can.rotation.z = Math.PI / 2;
+    can.position.x = -8;
+    g.add(can);
+    g.add(roundedBox(15, 15, 14, 1.8, mat("#2b2f36", { rough: 0.6 })));
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.8, 1.8, 8, 12),
+      METAL(),
+    );
+    shaft.rotation.z = Math.PI / 2;
+    shaft.position.x = 14;
+    g.add(shaft);
+    const tag = labelPlane(`${Math.round(d.params.ratio ?? 30)}:1`, 10, 4, { fg: "#cfd4da", size: 28 });
+    tag.position.set(4, -6, 7.2);
+    g.add(tag);
+  },
+
+  "motor-encoder": (g, d, sx) => {
+    g.add(pinX(sx * -30, sx * -12, 0, 0, 1.1, METAL()));
+    g.add(pinX(sx * 12, sx * 30, 0, 0, 1.1, METAL()));
+    for (const yy of [-24, 24]) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 14, 10), METAL());
+      pin.position.set(0, yy, 1);
+      g.add(pin);
+    }
+    const can = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.5, 7.5, 16, 20),
+      mat("#33507e", { rough: 0.55 }),
+    );
+    can.rotation.z = Math.PI / 2;
+    can.position.x = 6;
+    g.add(can);
+    g.add(roundedBox(13, 15, 12, 1.8, mat("#2b2f36", { rough: 0.6 })));
+    // quadrature A/B phase dots glow while spinning
+    const cols = ["#22c55e", "#ffd60a"];
+    cols.forEach((c, i) => {
+      const m = freshMat(c, { rough: 0.3, emissive: d.spin ? c : "#0a0a0a" });
+      m.emissiveIntensity = d.spin ? (i === 0 ? 1 : 0.5) : 0.08;
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), m);
+      dot.position.set(-8 + i * 4.5, -4.5, 6.2);
+      g.add(dot);
+    });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 7, 12), METAL());
+    shaft.rotation.z = Math.PI / 2;
+    shaft.position.x = 17;
+    g.add(shaft);
+    const tag = labelPlane("AB", 6, 3.6, { fg: "#9aa2ab", size: 26 });
+    tag.position.set(-7, 3.5, 6.2);
+    g.add(tag);
+  },
+
+  "ir-remote": (g, d, sx) => {
+    g.add(pinX(sx * -30, sx * -14, 0, 0, 1.1, METAL()));
+    g.add(pinX(sx * 14, sx * 30, 0, 0, 1.1, METAL()));
+    g.add(roundedBox(20, 36, 7, 3, mat("#1b1e23", { rough: 0.6 })));
+    const domeMat = freshMat("#6b21a8", {
+      rough: 0.3,
+      emissive: d.lit ? "#a855f7" : "#000000",
+    });
+    domeMat.emissiveIntensity = d.lit ? 1.1 : 0.1;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.4, 14, 10), domeMat);
+    dome.scale.z = 0.6;
+    dome.position.set(0, -13, 4);
+    g.add(dome);
+    const btn = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.6, 3.6, 1.6, 16),
+      mat(d.lit ? "#22c55e" : "#3a3f46", { rough: 0.6 }),
+    );
+    btn.rotation.x = Math.PI / 2;
+    btn.position.set(0, -3, 4.1);
+    g.add(btn);
+    for (const yy of [5, 11]) {
+      const b = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.2, 1.4, 12),
+        mat("#4b5563", { rough: 0.7 }),
+      );
+      b.rotation.x = Math.PI / 2;
+      b.position.set(yy > 8 ? -3.5 : 3.5, yy, 4);
+      g.add(b);
+    }
+    const tag = labelPlane("IR TX", 10, 4, { fg: "#9aa2ab", size: 28 });
+    tag.position.set(0, 15, 3.7);
+    g.add(tag);
+  },
+
+  seg7: (g, d, sx) => {
+    g.add(roundedBox(26, 36, 7, 2, mat("#17191d", { rough: 0.6 })));
+    const front = 3.7;
+    // segment bars: a b c d e f g + dp (channel index)
+    const bars: [number, number, number, number][] = [
+      [-6.5, -14, 13, 3], // a
+      [4.5, -7.5, 3, 11], // b
+      [4.5, 6.5, 3, 11], // c
+      [-6.5, 12.5, 13, 3], // d
+      [-7.5, 6.5, 3, 11], // e
+      [-7.5, -7.5, 3, 11], // f
+      [-6.5, -1, 13, 3], // g
+    ];
+    bars.forEach(([x, y, w, h], i) => {
+      const on = d.chans?.[i];
+      const m = freshMat(on ? "#ff4d4f" : "#3a1a1c", {
+        rough: 0.4,
+        emissive: on ? "#ff4d4f" : "#000000",
+      });
+      m.emissiveIntensity = on ? 1 : 0;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1), m);
+      bar.position.set(x, y, front);
+      g.add(bar);
+    });
+    {
+      const on = d.chans?.[7];
+      const m = freshMat(on ? "#ff4d4f" : "#3a1a1c", {
+        rough: 0.4,
+        emissive: on ? "#ff4d4f" : "#000000",
+      });
+      m.emissiveIntensity = on ? 1 : 0;
+      const dp = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), m);
+      dp.scale.z = 0.5;
+      dp.position.set(9, 13, front);
+      g.add(dp);
+    }
+    // side terminals + top/bottom rows (matches terminalPos)
+    g.add(pinX(sx * -30, sx * -13, 0, 1, 1, METAL()));
+    g.add(pinX(sx * 13, sx * 30, 0, 1, 1, METAL()));
+    for (const x of [-18, -6, 6, 18]) {
+      for (const yy of [-25, 25]) {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 12, 10), METAL());
+        pin.position.set(x, yy, 1);
+        g.add(pin);
+      }
+    }
+    const tag = labelPlane("CC", 6, 3.4, { fg: "#9aa2ab", size: 26 });
+    tag.position.set(0, 16.5, front);
+    g.add(tag);
+  },
+
+  "lcd16x2": (g, d, sx) => {
+    g.add(roundedBox(58, 34, 5, 2, mat("#1e4d3a", { rough: 0.7 })));
+    const front = 2.7;
+    const screenMat = freshMat(d.lit ? "#9ef01a" : "#2c4a24", {
+      rough: 0.35,
+      emissive: d.lit ? "#7fd400" : "#000000",
+    });
+    screenMat.emissiveIntensity = d.lit ? 0.7 : 0;
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(46, 20, 1.2), screenMat);
+    screen.position.set(0, -3, front + 0.6);
+    g.add(screen);
+    const l1 = d.text?.[0] || "HD44780";
+    const l2 = d.text?.[1] || "16x2 LCD";
+    const t1 = labelPlane(l1.slice(0, 16), 42, 6, {
+      fg: d.lit ? "#0b3d0b" : "#4a6b3f",
+      size: 44,
+    });
+    t1.position.set(0, -6.5, front + 1.4);
+    g.add(t1);
+    const t2 = labelPlane(l2.slice(0, 16), 42, 6, {
+      fg: d.lit ? "#0b3d0b" : "#4a6b3f",
+      size: 44,
+    });
+    t2.position.set(0, 1.5, front + 1.4);
+    g.add(t2);
+    //16 pins: sides + top7 + bottom7
+    g.add(pinX(sx * -30, sx * -29, 0, 1, 1, METAL()));
+    g.add(pinX(sx * 29, sx * 30, 0, 1, 1, METAL()));
+    for (const x of [-18, -12, -6, 0, 6, 12, 18]) {
+      for (const yy of [-25, 25]) {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 10, 8), METAL());
+        pin.position.set(x, yy, 1);
+        g.add(pin);
+      }
+    }
+    const tag = labelPlane("LCD1602", 20, 4, { fg: "#7dd3a0", size: 30 });
+    tag.position.set(0, 13.5, front);
+    g.add(tag);
   },
 };
 

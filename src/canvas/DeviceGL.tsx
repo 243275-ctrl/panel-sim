@@ -144,6 +144,9 @@ export function DeviceGL({ devices, view }: Props) {
         d.pressed,
         d.energized,
         d.params,
+        d.spin ?? false,
+        d.chans ?? null,
+        d.text ?? null,
       ]),
     );
     if (k === c.dkey) return;

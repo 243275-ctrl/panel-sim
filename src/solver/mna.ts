@@ -23,6 +23,8 @@ export interface NodalResult {
   state?: Record<string, { vc?: number; il?: number }>;
   /** E1: nonlinear devices currently conducting (PWL mode ≠ off) */
   conducting?: Record<string, boolean>;
+  /** E6: per-channel conduction for multi-channel outputs (rgb-led, seg7) */
+  channels?: Record<string, boolean[]>;
 }
 
 export interface SolDevice {
@@ -53,12 +55,29 @@ export interface SolveOpt {
 
 const termKey = (dev: string, term: number) => `${dev}:${term}`;
 
+/** one nonlinear branch: device + channel index + anode/cathode terms */
+interface NlChan {
+  dev: SolDevice;
+  ch: number;
+  a: number;
+  k: number;
+  vf: number;
+  z: number;
+  hasZ: boolean;
+}
+
 /** terminal count per device family (multi-terminal modules) */
 export function termCountOfDev(d: SolDevice): number {
   if (d.type === "plc") return 10;
   if (d.type === "vfd") return 6;
   if (d.type === "keypad-4x4") return 8;
   if (d.type === "dip-switch") return 6;
+  if (d.type === "rgb-led") return 4;
+  if (d.type === "neopixel" || d.type === "neopixel-strip") return 4;
+  if (d.type === "servo") return 3;
+  if (d.type === "motor-encoder") return 4;
+  if (d.type === "seg7") return 10;
+  if (d.type === "lcd16x2") return 16;
   return 2;
 }
 
@@ -74,11 +93,15 @@ export function extraPairs(d: SolDevice): [number, number][] {
     const k = d.params.key ?? -1;
     if (k >= 0 && k <= 15) return [[Math.floor(k / 4), 4 + (k % 4)]];
   }
+  // E6: NeoPixel data pass-through (DIN ↔ DOUT), seg7 tied common cathodes
+  if (d.type === "neopixel" || d.type === "neopixel-strip") return [[2, 3]];
+  if (d.type === "seg7") return [[8, 9]];
   return [];
 }
 
 export const SOURCE_TYPES: DeviceType[] = [
   "source",
+  "ir-remote",
   "ac-source",
   "battery",
   "generator",
@@ -180,7 +203,17 @@ export function resistanceOf(d: SolDevice): number | null {
     case "motor":
     case "motor-1ph":
     case "motor-dc":
+    case "gearmotor":
+    case "motor-encoder":
       return d.params.r || 200;
+    // §3 outputs modelled as powered loads (light/spin read their voltage)
+    case "bulb":
+      return d.params.r || (24 * 24) / Math.max(1, d.params.w ?? 40);
+    case "neopixel":
+    case "neopixel-strip":
+      return d.params.r || 50;
+    case "servo":
+      return d.params.r || 500;
     case "overload":
       return 0.001; // shunt: readable current for the trip detector
     case "pt100":
@@ -349,11 +382,25 @@ export function solveNodal(
   if (plc) {
     for (let ch = 0; ch < 4; ch++) if (plcOut[ch]) doChans.push({ dev: plc, ch });
   }
-  // E1 nonlinear devices always take a branch row → matrix size is fixed and
-  // the PWL iteration only rewrites coefficients between passes.
-  const nonlin = devices.filter((d) => d.type === "diode" || d.type === "zener");
+  // E1/E6 nonlinear CHANNELS always take a branch row → matrix size is fixed
+  // and the PWL iteration only rewrites coefficients between passes.
+  // led =1 branch (PWL with Vf≈2), rgb-led =3 (R/G/B → CC), seg7 =8 (seg → CC1)
+  const chans: NlChan[] = [];
+  for (const d of devices) {
+    const push = (ch: number, a: number, k: number, vf: number, z: number) =>
+      chans.push({ dev: d, ch, a, k, vf, z, hasZ: d.type === "zener" });
+    if (d.type === "diode" || d.type === "zener")
+      push(0, 0, 1, d.params.vf ?? 0.7, d.params.vz ?? 5.1);
+    else if (d.type === "led") push(0, 0, 1, d.params.vf ?? 2, 0);
+    else if (d.type === "rgb-led") {
+      push(0, 0, 3, 2, 0);
+      push(1, 1, 3, 2, 0);
+      push(2, 2, 3, 2, 0);
+    } else if (d.type === "seg7") for (let i = 0; i < 8; i++) push(i, i, 8, 1.8, 0);
+  }
+  const chanKey = (c: NlChan) => `${c.dev.id}#${c.ch}`;
   const modes = new Map<string, DMode>();
-  for (const d of nonlin) modes.set(d.id, "off");
+  for (const c of chans) modes.set(chanKey(c), "off");
 
   const idx = (dev: string, term: number) => nodeCount(uf.find(termKey(dev, term)));
   const vAt = (xv: number[], dev: string, term: number) => {
@@ -367,13 +414,13 @@ export function solveNodal(
   const srcRow = new Map<string, number>();
   const vfdRow = new Map<string, number>();
   const doRow = new Map<number, number>();
-  const diodeRow = new Map<string, number>();
+  const chanRow = new Map<string, number>();
   let x: number[] | null = null;
   let converged = false;
 
   // ---- assemble + solve + update PWL modes until stable (max8 passes) ----
   for (let nit = 0; nit < 8 && !converged; nit++) {
-    const branchUnknowns = srcCount + vfdDevs.length + doChans.length + nonlin.length;
+    const branchUnknowns = srcCount + vfdDevs.length + doChans.length + chans.length;
     const size = n + branchUnknowns;
     const A: number[][] = Array.from({ length: size }, () =>
       new Array<number>(size).fill(0),
@@ -412,7 +459,7 @@ export function solveNodal(
     srcRow.clear();
     vfdRow.clear();
     doRow.clear();
-    diodeRow.clear();
+    chanRow.clear();
 
     // 3) main-pair devices: resistive stamps + E1 C/L companions
     for (const d of devices) {
@@ -450,6 +497,11 @@ export function solveNodal(
     // 4) type sources: + at term1, − at term0 → v(term1) − v(term0) = E
     //    real cells add their Thevenin resistance inside the branch row
     for (const s of sources) {
+      if (s.type === "ir-remote" && (s.params.btn ?? 0) === 0) {
+        // button released → transmitter off: present an open circuit (bleed)
+        stampR(idx(s.id, 0), idx(s.id, 1), 1e7);
+        continue;
+      }
       const row = stampV(idx(s.id, 1), idx(s.id, 0), emfOf(s));
       const rint = internalR(s);
       if (rint > 0) A[row][row] -= rint;
@@ -477,15 +529,13 @@ export function solveNodal(
 
     //6b) E1 nonlinear branches (PWL): v_ak = Veff + R·i, KCL mirrored from
     //    stampV so positive x[row] = forward current (anode → cathode)
-    for (const d of nonlin) {
-      const mode = modes.get(d.id) ?? "off";
-      const vf = d.params.vf ?? 0.7;
-      const vz = d.params.vz ?? 5.1;
+    for (const c of chans) {
+      const mode = modes.get(chanKey(c)) ?? "off";
       const R = mode === "off" ? 1e7 : 0.5;
-      const Veff = mode === "on" ? vf : mode === "zb" ? -vz : 0;
+      const Veff = mode === "on" ? c.vf : mode === "zb" ? -c.z : 0;
       const row = rowCursor++;
-      const a = idx(d.id, 0);
-      const k = idx(d.id, 1);
+      const a = idx(c.dev.id, c.a);
+      const k = idx(c.dev.id, c.k);
       if (a >= 0) {
         A[a][row] += 1;
         A[row][a] += 1;
@@ -496,7 +546,7 @@ export function solveNodal(
       }
       A[row][row] -= R;
       b[row] = Veff;
-      diodeRow.set(d.id, row);
+      chanRow.set(chanKey(c), row);
     }
 
     x = gauss(A, b);
@@ -509,16 +559,14 @@ export function solveNodal(
 
     // PWL mode update (voltage activates, current deactivates → hysteresis)
     let changed = false;
-    for (const d of nonlin) {
-      const vAk = vAt(x, d.id, 0) - vAt(x, d.id, 1);
-      const i = x[diodeRow.get(d.id)!];
-      const mode = modes.get(d.id)!;
-      const vf = d.params.vf ?? 0.7;
-      const vz = d.params.vz ?? 5.1;
+    for (const c of chans) {
+      const vAk = vAt(x, c.dev.id, c.a) - vAt(x, c.dev.id, c.k);
+      const i = x[chanRow.get(chanKey(c))!];
+      const mode = modes.get(chanKey(c))!;
       let next = mode;
       if (mode === "off") {
-        if (vAk > vf + 0.02) next = "on";
-        else if (d.type === "zener" && vAk < -vz - 0.02) next = "zb";
+        if (vAk > c.vf + 0.02) next = "on";
+        else if (c.hasZ && vAk < -c.z - 0.02) next = "zb";
       } else if (mode === "on") {
         if (i < -1e-6) next = "off";
       } else {
@@ -526,7 +574,7 @@ export function solveNodal(
         if (i > 1e-6) next = "off";
       }
       if (next !== mode) {
-        modes.set(d.id, next);
+        modes.set(chanKey(c), next);
         changed = true;
       }
     }
@@ -558,9 +606,12 @@ export function solveNodal(
     }
   }
   const conducting: Record<string, boolean> = {};
-  for (const d of nonlin) {
-    const m = modes.get(d.id);
-    conducting[d.id] = m === "on" || m === "zb";
+  const channels: Record<string, boolean[]> = {};
+  for (const c of chans) {
+    const m = modes.get(chanKey(c));
+    const on = m === "on" || m === "zb";
+    (channels[c.dev.id] ??= [])[c.ch] = on;
+    conducting[c.dev.id] = (conducting[c.dev.id] ?? false) || on;
   }
 
   //7) readings — main pair + per-terminal voltages for everyone
@@ -572,7 +623,8 @@ export function solveNodal(
     readings[d.id] = { v: dv, i: 0, tv };
   }
   for (const s of sources) {
-    const row = srcRow.get(s.id)!;
+    const row = srcRow.get(s.id);
+    if (row === undefined) continue; // ir-remote with released button
     const rint = internalR(s);
     // terminal voltage droops under load: E + rint·x[row] (x[row] <0 when
     // delivering, mirroring the i = −x[row] convention)
@@ -586,9 +638,9 @@ export function solveNodal(
     const row = vfdRow.get(vf.id)!;
     readings[vf.id] = { v: 400 * ((vf.params.f ?? 50) / 50), i: -xv[row], tv: readings[vf.id].tv };
   }
-  for (const d of nonlin) {
-    const r = readings[d.id];
-    r.i = xv[diodeRow.get(d.id)!]; // + = forward (anode → cathode)
+  for (const c of chans) {
+    const r = readings[c.dev.id];
+    r.i += xv[chanRow.get(chanKey(c))!]; // + = forward (anode → cathode)
   }
   for (const d of devices) {
     if (d.type === "inductor") {
@@ -618,5 +670,5 @@ export function solveNodal(
     if (Object.is(r.i, -0)) r.i = 0;
     if (r.tv) r.tv = r.tv.map((t) => (Object.is(t, -0) ? 0 : t));
   }
-  return { ok: true, readings, state, conducting };
+  return { ok: true, readings, state, conducting, channels };
 }

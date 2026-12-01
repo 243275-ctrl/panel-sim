@@ -78,7 +78,7 @@ export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const onSave = () => {
-    const text = serialize(s.devices, s.wires, s.projectName, undefined, s.program);
+    const text = serialize(s.devices, s.wires, s.projectName, undefined, s.program, s.texts);
     const blob = new Blob([text], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -107,6 +107,7 @@ export function Toolbar() {
       devices: res.doc.devices,
       wires: res.doc.wires,
       program: res.doc.program,
+      texts: res.doc.texts,
       id: res.doc.meta.id,
     });
   };
@@ -647,6 +648,26 @@ export function PropertiesPanel() {
                     ? `Key ${sel.params.key! + 1} held — row ${Math.floor(sel.params.key! / 4) + 1} ↔ column ${(sel.params.key! % 4) + 1}`
                     : "No key pressed (row/column open)."}
                 </p>
+              </div>
+            )}
+            {sel.type === "lcd16x2" && (
+              <div className="field">
+                <label>
+                  Screen text
+                  {s.running && <span className="live-tag">LIVE</span>}
+                </label>
+                {[0, 1].map((line) => (
+                  <input
+                    key={line}
+                    aria-label={`LCD line ${line + 1}`}
+                    maxLength={16}
+                    value={s.texts?.[sel.id]?.[line] ?? ""}
+                    placeholder={line === 0 ? "Line 1 (16 chars)" : "Line 2 (16 chars)"}
+                    onChange={(e) =>
+                      dispatch({ t: "text", id: sel.id, line: line as 0 | 1, value: e.target.value })
+                    }
+                  />
+                ))}
               </div>
             )}
             {sel.type === "photo-sensor" && (
