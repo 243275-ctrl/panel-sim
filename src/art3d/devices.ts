@@ -6,6 +6,7 @@
  * `terminalPos` exactly (tested).
  */
 import { BB_PITCH, bbRails, bbRows } from "../data/breadboard";
+import { pinLocal } from "../data/pins";
 import * as THREE from "three";
 import {
   DARK_METAL,
@@ -1153,6 +1154,68 @@ const models: Record<string, Model> = {
     g.add(tag);
   },
 
+  // ---- §10 connectors ----
+  "header-8": (g, _d, sx) => {
+    g.add(roundedBox(56, 26, 8, 2.5, mat("#2c313a", { rough: 0.75 })));
+    const top = labelPlane("1x8", 14, 5, { fg: "#aab2bd", size: 34 });
+    top.position.set(0, 0, 4.9);
+    g.add(top);
+    for (let i = 0; i < 8; i++) {
+      const p = pinLocal("header-8", i);
+      if (!p) continue;
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 20, 10), METAL());
+      pin.position.set(p.x * sx, p.y > 0 ? 21 : -21, 1);
+      g.add(pin);
+      const hole = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.2, 1.4, 12),
+        mat("#14171c", { rough: 0.9 }),
+      );
+      hole.position.set(p.x * sx, p.y > 0 ? 12.6 : -12.6, 1);
+      g.add(hole);
+    }
+  },
+  "usb-a": (g, _d, sx) => {
+    g.add(roundedBox(40, 24, 10, 2, mat("#c7ccd3", { rough: 0.35, metal: 0.85 })));
+    const tongue = new THREE.Mesh(new THREE.BoxGeometry(26, 12, 3), mat("#20242a", { rough: 0.8 }));
+    tongue.position.set(0, 1, 5.9);
+    g.add(tongue);
+    for (const x of [-9, -3, 3, 9]) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(2, 8, 0.8), mat("#d9a441", { rough: 0.4, metal: 0.6 }));
+      c.position.set(x * sx, 1, 7);
+      g.add(c);
+    }
+    for (let i = 0; i < 4; i++) {
+      const p = pinLocal("usb-a", i);
+      if (!p) continue;
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 20, 10), METAL());
+      pin.position.set(p.x * sx, 21, 1);
+      g.add(pin);
+    }
+  },
+  jumper: (g, _d, sx) => {
+    g.add(roundedBox(24, 17, 8, 2.5, mat("#c23b3b", { rough: 0.55 })));
+    g.add(pinX(sx * -12, sx * -30, 0, 0.5, 1.1, METAL()));
+    g.add(pinX(sx * 12, sx * 30, 0, 0.5, 1.1, METAL()));
+    const shine = new THREE.Mesh(new THREE.BoxGeometry(18, 4, 0.6), mat("#e07a7a", { rough: 0.4 }));
+    shine.position.set(0, -4, 5);
+    g.add(shine);
+  },
+  // ---- §11 logic: DIP-style modules with real pin studs ----
+  "and-gate": (g, _d, sx) => logicModel(g, "and-gate", "AND", 3, sx, "#e8eaed"),
+  "or-gate": (g, _d, sx) => logicModel(g, "or-gate", "OR", 3, sx, "#e8eaed"),
+  "xor-gate": (g, _d, sx) => logicModel(g, "xor-gate", "XOR", 3, sx, "#e8eaed"),
+  "nand-gate": (g, _d, sx) => logicModel(g, "nand-gate", "NAND", 3, sx, "#e8eaed"),
+  "nor-gate": (g, _d, sx) => logicModel(g, "nor-gate", "NOR", 3, sx, "#e8eaed"),
+  "not-gate": (g, _d, sx) => logicModel(g, "not-gate", "INV", 2, sx, "#e8eaed"),
+  schmitt: (g, _d, sx) => logicModel(g, "schmitt", "SCH", 2, sx, "#e8eaed"),
+  adder: (g, _d, sx) => logicModel(g, "adder", "HA", 4, sx, "#17191d", "#e8eaed"),
+  decoder: (g, _d, sx) => logicModel(g, "decoder", "BCD7", 11, sx, "#17191d", "#e8eaed"),
+  "jk-ff": (g, _d, sx) => logicModel(g, "jk-ff", "JK", 5, sx, "#17191d", "#e8eaed"),
+  "d-ff": (g, _d, sx) => logicModel(g, "d-ff", "D", 4, sx, "#17191d", "#e8eaed"),
+  "sr-latch": (g, _d, sx) => logicModel(g, "sr-latch", "SR", 4, sx, "#17191d", "#e8eaed"),
+  counter: (g, _d, sx) => logicModel(g, "counter", "CTR", 6, sx, "#17191d", "#e8eaed"),
+  "shift-reg": (g, _d, sx) => logicModel(g, "shift-reg", "SHF", 6, sx, "#17191d", "#e8eaed"),
+  johnson: (g, _d, sx) => logicModel(g, "johnson", "JON", 5, sx, "#17191d", "#e8eaed"),
   // ---- §5 breadboards: real hole grid via top-face texture ----
   "breadboard-full": (g, d) => bbModel(g, d.type, 30, true),
   "breadboard-half": (g, d) => bbModel(g, d.type, 15, true),
@@ -1271,6 +1334,48 @@ function breadboardTexture(type: string): THREE.Texture | null {
   // our GL world is y-down (see labelPlane): default flipY draws text upside down
   tex.flipY = false;
   return tex;
+}
+
+/**
+ * §11 logic module: package body + label + metal studs at the shared
+ * pins.ts positions (side studs along X, top/bottom rows along Y).
+ */
+function logicModel(
+  g: THREE.Group,
+  type: string,
+  label: string,
+  n: number,
+  sx: number,
+  bodyColor: string,
+  labelFg = "#14171c",
+): void {
+  const custom = pinLocal(type, 0) !== null;
+  const tall = n > 4 || (pinLocal(type, n - 1)?.y ?? 0) !== 0;
+  const w = custom || tall ? 24 : 26;
+  const h = tall ? 34 : 22;
+  g.add(roundedBox(w, h, 7, 2, mat(bodyColor, { rough: 0.6 })));
+  const front = 4.35; // clear the roundedBox bevel (d/2 +0.7 =4.2)
+  const tag = labelPlane(label, Math.min(16, w - 6), 6, { fg: labelFg, size: 34 });
+  tag.position.set(0, tall ? 0 : 0, front);
+  g.add(tag);
+  // pin-1 dot
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), mat("#8a919b", { rough: 0.5 }));
+  dot.scale.z = 0.4;
+  dot.position.set(-w / 2 + 4, -(h / 2 - 4), front); // top-left = pin 1 (y+ is screen-down)
+  g.add(dot);
+  for (let t = 0; t < n; t++) {
+    const p = pinLocal(type, t) ?? { x: t === 0 ? -30 : 30, y: 0 };
+    const x = p.x * sx;
+    if (Math.abs(p.y) < 1) {
+      const from = p.x < 0 ? -w / 2 : w / 2;
+      g.add(pinX(sx * from, x, 0, 0.5, 1.1, METAL()));
+    } else {
+      const len = Math.abs(p.y) - (h / 2 - 3);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, len + 3, 10), METAL());
+      pin.position.set(x, p.y > 0 ? (h / 2 - 3 + len) / 2 + 1.5 : -(h / 2 - 3 + len) / 2 - 1.5, 0.5);
+      g.add(pin);
+    }
+  }
 }
 
 export function buildDeviceGroup(d: GlDevice): THREE.Group {

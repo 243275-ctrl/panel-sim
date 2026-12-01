@@ -416,3 +416,32 @@ branches), then M3 motors + control.
   readings). Verified: tsc clean · vitest **124/124 (+6 E5)** · art102 ·
   art3d45 · build · browser: AR search, place/zoom, hole→hole wire (4 wires),
   properties hint, zero errors (`p5-breadboard.png`).
+
+---
+
+## P6 — E2 §10 + §11 (2026-11-24) ✅ — logic, sequential & connectors
+**Scope:** registry **120** types (+18: header-8/usb-a/jumper,7 gates, adder, decoder, jk/d-ff, sr-latch, counter, shift-reg, johnson) + PIN_LAYOUTS + full art (contract **120**) + 3d models + **E2 engine** + **truth-table panel**.
+
+**Engine `src/solver/digital.ts` (tdd-first,14 tests):** `LOGIC_V=5, ROUT=100, V_HI=2.5`, schmitt hysteresis `3.0/2.0`; combinational (gates/decoder/adder) as **Norton sources** — same stamping shape as LED in `mna`; **settle loop ≤10 passes** in `solver.tick` (change → re-solve, stable → stop); sequential state in `SimResult.dig` committed each tick and read back next call (`opt.dig`), `evalSeq` rising-edge + `seqDone` (once per call), SR-latch level-sensitive, counter level-RST, D/JK edge with `Q'=¬Q`; `truthRows/pinsOf` drive the UI.
+
+**Wired-only registration:** a floating logic output is never a matrix node (else `G` alone → singular); input-only terminals optional in the fault check; jumper =1 mΩ ideal link (bypasses `termCountOf` — both terminals real).
+
+**UI:** `Chrome LogicPanel` — combinational devices show the **truth table with the live input row highlighted** and a ✓/✗ live-vs-expected column; sequential show live pin badges (HIGH/LOW). Hint: `Y = A·B — HIGH when both inputs ≥ 2.5 V`.
+
+**Art:** `GateArt` (D-shape, curved edge, pin-1 dot) + `DipArt` (black DIP body, notch, pin dots) + `pinsOfArt` multi-pin stubs at `pinLocal` coords (seg7 pattern). Contract test `toBe(102)` → **`toBe(120)`**.
+
+**Models:** `logicModel` (body, front label, pin-1 dot), `dipModel`, `usbModel` (tongue + contacts), `headerModel`, `jumperModel` (shunt); TS6133 unused param → `_d`.
+
+**Bugs fixed along the way:**
+- `qSet/qGet` hardcoded to terms2/3 → JK has Q=3,Q'4 → parametrised via `outTermsOf(type)`.
+- `inTermsOf` lumped not/schmitt with adder (`[0,1]`) → per-type `[0]`.
+- AND + lamp load: `Rout ∥ R_lamp` divider → Y=2.5 V with R=100 Ω lamp — correct physics, test relaxed to `>2`.
+- Floating outputs/inputs faulted the circuit → wired-only registration + optional input-only terminals.
+- **`CATEGORIES` missing `Connectors`/`Logic`** → library search found nothing for the new types (grouped-by-category rendering silently drops unknown categories).
+- Placed devices get **random ids** (`G7w8u9mm`) — name is `G1`; proofs must resolve `data-dev` from the group, not assume name==id.
+- Bevel traps: front labels/dots must clear `d/2 + bevel` (logic `front=4.35`, usb tongue `5.9`, jumper shine `5`).
+- art3d camera `top = -y/k` → **y+ = screen-down** (SVG convention) — pin-1 dot placed at `-(h/2-4)` (top-left).
+
+**Proof (`proof-p6.cjs` → `p6-logic.png`):** search **AND gate** (EN + AR `بوابة AND`) → place → wire V1:24 V → A,B · Y → example lamp → **Run → lamp LIT** (both inputs HIGH, Vt=4.5) → stop, select gate → **truth-table panel:4 rows, live row highlighted, ✓** → **zero console errors**.
+
+**Final:** tsc clean · **vitest 139/139** · DEVICE_TYPES **120** · art contract **120** · MODELLED **63** (logic35/63 etc unchanged for rest).

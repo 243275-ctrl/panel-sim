@@ -1,5 +1,12 @@
 // panel-sim circuit solver — M3: loop detection + MNA + PLC scan + settling.
 // Pure module, no DOM, deterministic.
+import {
+  evalComb,
+  evalSeq,
+  initDig,
+  isLogic,
+  type DigState,
+} from "./digital";
 import { bbGroupOf, isBreadboard } from "../data/breadboard";
 import type { DeviceType } from "../state/store";
 import {
@@ -44,6 +51,8 @@ export interface SimResult {
   channels?: Record<string, boolean[]>;
   /** linked aux/contact switch final state after settling */
   switches: Record<string, boolean>;
+  /** E2: digital state after this call (commit on the store tick) */
+  dig?: DigState;
 }
 
 export interface SimCtx {
@@ -51,6 +60,8 @@ export interface SimCtx {
   plcOut?: boolean[];
   /** latched overload trips — tripped devices are open circuits */
   tripped?: Record<string, boolean>;
+  /** E2: digital state from the previous tick (outputs + CLK history) */
+  dig?: DigState;
 }
 
 const termKey = (dev: string, term: number) => `${dev}:${term}`;
@@ -166,6 +177,24 @@ const MODELLED: DeviceType[] = [
   "terminal-block",
   "junction-box",
   "connector",
+  "header-8",
+  "usb-a",
+  "jumper",
+  "and-gate",
+  "or-gate",
+  "xor-gate",
+  "nand-gate",
+  "nor-gate",
+  "not-gate",
+  "schmitt",
+  "adder",
+  "decoder",
+  "jk-ff",
+  "d-ff",
+  "sr-latch",
+  "counter",
+  "shift-reg",
+  "johnson",
 ];
 
 const COIL_TYPES: DeviceType[] = ["contactor", "contactor-rev", "relay"];
@@ -242,6 +271,7 @@ export function simulate(
   // terminals that may stay unwired: module I/O, optional data/backlight pins
   const optionalTerm = (type: DeviceType, t: number): boolean => {
     if (isBreadboard(type)) return true; // every hole is optional
+    if (isLogic(type) || type === "header-8" || type === "usb-a") return true; // E2/§10
     if (
       type === "plc" ||
       type === "vfd" ||
@@ -290,7 +320,14 @@ export function simulate(
     conducting?: Record<string, boolean>;
     channels?: Record<string, boolean[]>;
   } = { ok: false, readings: {} };
-  for (let iter = 0; iter < 5; iter++) {
+  // E2: digital state settles alongside switches; sequential elements step
+  // EXACTLY once per call, only after inputs have stabilised.
+  const hasLogic = devices.some((d) => isLogic(d.type));
+  const dig: DigState = ctx.dig ?? initDig(devices);
+  let seqDone = !hasLogic;
+  const tvOf = (r: Record<string, Reading>) => (id: string, t: number) =>
+    r[id]?.tv?.[t] ?? 0;
+  for (let iter = 0; iter < 10; iter++) {
     nodal = solveNodal(devices, wires, pressed, running, {
       switches,
       plcOut,
@@ -298,11 +335,18 @@ export function simulate(
       tripped: ctx.tripped,
       hist: histSnapshot(devices),
       dtMs: DT_MS,
+      dig,
     });
     const next = deriveStates(devices, nodal.readings, plcOut);
-    const same =
+    let same =
       JSON.stringify(next.switches) === JSON.stringify(switches) &&
       JSON.stringify(next.runMap) === JSON.stringify(runMap);
+    if (nodal.ok && hasLogic && evalComb(devices, tvOf(nodal.readings), dig))
+      same = false;
+    if (nodal.ok && same && !seqDone) {
+      if (evalSeq(devices, tvOf(nodal.readings), dig)) same = false;
+      seqDone = true;
+    }
     switches = next.switches;
     runMap = next.runMap;
     if (same || !nodal.ok) break;
@@ -431,6 +475,7 @@ export function simulate(
     spin,
     switches,
     channels: nodal.channels,
+    dig,
   };
 }
 
@@ -445,9 +490,10 @@ export function scanPlc(
   prev: PlcIO,
   dtMs = 150,
   tripped: Record<string, boolean> = {},
+  dig?: DigState,
 ): PlcIO {
   if (!running) return prev;
-  const sim = simulate(devices, wires, pressed, true, { plcOut: prev.outputs, tripped });
+  const sim = simulate(devices, wires, pressed, true, { plcOut: prev.outputs, tripped, dig });
   const plc = devices.find((d) => d.type === "plc");
   const inputs = [false, false, false, false];
   if (plc) {

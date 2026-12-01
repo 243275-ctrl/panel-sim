@@ -5,6 +5,8 @@
 // E1 additions: piecewise-linear Newton iteration for diode/zener branches
 // and C/L companion models (histories arrive via SolveOpt.hist).
 import { bbGroupOf, bbTermCount, isBreadboard } from "../data/breadboard";
+import { LIBRARY } from "../data/library";
+import { LOGIC_V, ROUT, isLogic, outTermsOf, type DigState } from "./digital";
 import type { DeviceType } from "../state/store";
 
 export interface Reading {
@@ -52,6 +54,8 @@ export interface SolveOpt {
   hist?: Record<string, { vc?: number; il?: number }>;
   /** E1: time step for companion models (ms, default150 = store tick) */
   dtMs?: number;
+  /** E2: digital state — logic outputs are stamped from here */
+  dig?: DigState;
 }
 
 const termKey = (dev: string, term: number) => `${dev}:${term}`;
@@ -80,6 +84,8 @@ export function termCountOfDev(d: SolDevice): number {
   if (d.type === "seg7") return 10;
   if (d.type === "lcd16x2") return 16;
   if (isBreadboard(d.type)) return bbTermCount(d.type);
+  const lib = LIBRARY.find((l) => l.type === d.type);
+  if (lib) return lib.terms.length;
   return 2;
 }
 
@@ -196,6 +202,8 @@ export function resistanceOf(d: SolDevice): number | null {
     case "buzzer":
     case "beacon":
       return d.params.r || 500;
+    case "jumper":
+      return 1e-3; // permanently closed shunt
     case "voltmeter":
     case "multimeter":
       return 1e6;
@@ -356,7 +364,10 @@ export function solveNodal(
   }
   const regTerms = (d: SolDevice): number[] => {
     const n = ufTerms(d);
-    if (!isBreadboard(d.type)) return Array.from({ length: n }, (_, t) => t);
+    // E2 logic + tie-point connectors: only wired terminals join the matrix
+    const wiredOnly =
+      isBreadboard(d.type) || isLogic(d.type) || d.type === "header-8" || d.type === "usb-a";
+    if (!wiredOnly) return Array.from({ length: n }, (_, t) => t);
     const out: number[] = [];
     for (let t = 0; t < n; t++) if (wiredHoles.has(termKey(d.id, t))) out.push(t);
     return out;
@@ -522,6 +533,19 @@ export function solveNodal(
       const R = resistanceOf(d);
       if (R === null) continue;
       stampR(idx(d.id, 0), idx(d.id, 1), R);
+    }
+
+    // E2: logic outputs — Norton Thevenin: E = out · LOGIC_V through ROUT to
+    // ground (a logic-high IS a voltage source). Unwired outputs drive nothing.
+    for (const d of devices) {
+      if (!isLogic(d.type)) continue;
+      for (const t of outTermsOf(d.type)) {
+        if (!wiredHoles.has(termKey(d.id, t))) continue;
+        const E = (opt.dig?.out[termKey(d.id, t)] ?? 0) * LOGIC_V;
+        const node = idx(d.id, t);
+        stampR(node, -1, ROUT);
+        stampI(-1, node, E / ROUT);
+      }
     }
 
     // 4) type sources: + at term1, − at term0 → v(term1) − v(term0) = E

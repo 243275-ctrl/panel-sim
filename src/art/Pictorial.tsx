@@ -4,6 +4,7 @@
 // brushed metal, glossy plastic, glass lenses, drop shadows and lamp glow.
 // Light direction is top-left everywhere for a consistent studio look.
 import type { DeviceType } from "../state/store";
+import { pinLocal } from "../data/pins";
 /* stone-polisher-simulator icons (user's own repo), recolored - scripts/recolor-stone-icons.py */
 import iconThreePhase from "./icons/three-phase-supply.png?inline";
 import iconDigitalIn from "./icons/digital-input.png?inline";
@@ -255,6 +256,98 @@ export interface Readout {
 export interface IoLights {
   ins: boolean[];
   outs: boolean[];
+}
+
+/** §11 gate symbol (inputs left, output right — terminals from pins.ts) */
+function GateArt({ kind }: { kind: string }) {
+  const bubble =
+    kind === "nand-gate" || kind === "nor-gate" || kind === "not-gate" || kind === "schmitt";
+  const inv = kind === "not-gate" || kind === "schmitt";
+  const twoIn = ["and-gate", "or-gate", "xor-gate", "nand-gate", "nor-gate"].includes(kind);
+  let path: string;
+  if (inv) path = "M -13 -14 L 11 0 L -13 14 Z";
+  else if (kind === "and-gate" || kind === "nand-gate")
+    path = "M -14 -15 H 0 A 15 15 0 0 1 0 15 H -14 Z";
+  else path = "M -14 -15 C -2 -15, 6 -12, 14 0 C 6 12, -2 15, -14 15 Q -6 0, -14 -15 Z";
+  const edge = inv ? 11 : kind === "and-gate" || kind === "nand-gate" ? 15 : 14;
+  const lead = "url(#ps-metal-h)";
+  return (
+    <g>
+      <Tab dir={-1} />
+      <Tab dir={1} />
+      {twoIn ? (
+        <>
+          <line x1={-30} y1={-9} x2={-14} y2={-9} stroke={lead} strokeWidth="2.4" />
+          <line x1={-30} y1={9} x2={-14} y2={9} stroke={lead} strokeWidth="2.4" />
+        </>
+      ) : (
+        <line x1={-30} y1={0} x2={-13} y2={0} stroke={lead} strokeWidth="2.4" />
+      )}
+      <g filter="url(#ps-sh-s)">
+        <path d={path} fill="#f4f6f8" stroke={C.dark} strokeWidth="1.8" strokeLinejoin="round" />
+        {kind === "xor-gate" && (
+          <path d="M -19 -13 Q -11 0 -19 13" fill="none" stroke={C.dark} strokeWidth="1.8" />
+        )}
+        {kind === "schmitt" && (
+          <path d="M -6 -5 L -2 5 L 2 -5 L 6 5" fill="none" stroke={C.dark} strokeWidth="1.4" />
+        )}
+        {inv && (
+          <path d="M -8 -8 L 4 0 L -8 8" fill="none" stroke={C.dark} strokeWidth="1.1" opacity="0.55" />
+        )}
+      </g>
+      {bubble && (
+        <circle cx={edge + 3.6} cy={0} r={3.4} fill="#f4f6f8" stroke={C.dark} strokeWidth="1.6" />
+      )}
+      <line
+        x1={bubble ? edge + 7 : edge}
+        y1={0}
+        x2={30}
+        y2={0}
+        stroke={lead}
+        strokeWidth="2.4"
+      />
+    </g>
+  );
+}
+
+/** §11 DIP package: black body, notch, label — studs at pins.ts positions */
+function DipArt({ label, pins }: { label: string; pins: { x: number; y: number }[] }) {
+  const h = 40;
+  const w = 30;
+  return (
+    <g>
+      <Tab dir={-1} />
+      <Tab dir={1} />
+      {pins.map((p, i) => (
+        <g key={i}>
+          <line
+            x1={p.x}
+            y1={p.y}
+            x2={p.x * 0.5}
+            y2={p.y * 0.52}
+            stroke="url(#ps-metal-h)"
+            strokeWidth="2.4"
+          />
+          <circle cx={p.x} cy={p.y} r={3} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.1" />
+        </g>
+      ))}
+      <g filter="url(#ps-sh)">
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={2.5} fill="#17191d" stroke={C.black} strokeWidth="1.6" />
+        <circle cx={0} cy={-h / 2 + 0.5} r={4} fill="#2c313a" stroke={C.black} strokeWidth="1.2" />
+        <path d={`M ${-w / 2 + 3} ${-h / 2 + 4} L ${w / 2 - 3} ${-h / 2 + 4}`} stroke={C.white} strokeWidth="1" opacity="0.25" />
+        <text x={0} y={3} fontSize="8.5" textAnchor="middle" fill="#e8eaed" fontWeight="bold">
+          {label}
+        </text>
+      </g>
+    </g>
+  );
+}
+
+/** all pin positions for a type from the shared pins.ts layout */
+function pinsOfArt(type: string, n: number): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < n; i++) out.push(pinLocal(type, i) ?? { x: i === 0 ? -30 : 30, y: 0 });
+  return out;
 }
 
 export function DeviceArt({
@@ -2258,5 +2351,86 @@ function Body({
           <Nameplate x={0} y={-21} w={30} text="16A 230V" />
         </g>
       );
+    // ---- §10 connectors ----
+    case "header-8":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-30} y={-17} width={60} height={34} rx={2.5} fill="#2c313a" stroke={C.black} strokeWidth="1.6" />
+            <rect x={-30} y={-17} width={60} height={7} fill="url(#ps-gloss)" opacity="0.22" />
+            {pinsOfArt("header-8", 8).map((p, i) => (
+              <g key={i}>
+                <line x1={p.x} y1={p.y} x2={p.x} y2={p.y > 0 ? 17 : -17} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+                <circle cx={p.x} cy={p.y} r={3.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.1" />
+                <circle cx={p.x} cy={p.y} r={1.3} fill="#14171c" />
+              </g>
+            ))}
+          </g>
+        </g>
+      );
+    case "usb-a":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-21} y={-15} width={42} height={27} rx={2.5} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.7" />
+            <rect x={-15} y={-10} width={30} height={17} rx={1.5} fill="#20242a" stroke={C.black} strokeWidth="1.2" />
+            <rect x={-11} y={-6} width={22} height={10} rx={1} fill="#3b3f46" />
+            {[-9, -3, 3, 9].map((x) => (
+              <rect key={x} x={x - 1} y={-5} width={2} height={8} rx={0.6} fill="#d9a441" />
+            ))}
+            <path d="M -18 -12 L 18 -12" stroke={C.white} strokeWidth="1.4" opacity="0.55" />
+            {pinsOfArt("usb-a", 4).map((p, i) => (
+              <g key={i}>
+                <line x1={p.x} y1={p.y} x2={p.x} y2={12} stroke="url(#ps-metal-h)" strokeWidth="2.6" />
+                <circle cx={p.x} cy={p.y} r={3.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="1.1" />
+              </g>
+            ))}
+          </g>
+        </g>
+      );
+    case "jumper":
+      return (
+        <g>
+          <Tab dir={-1} />
+          <Tab dir={1} />
+          <g filter="url(#ps-sh)">
+            <rect x={-13} y={-9} width={26} height={18} rx={2.5} fill="#c23b3b" stroke={C.dark} strokeWidth="1.7" />
+            <rect x={-13} y={-9} width={26} height={6} rx={2.5} fill="url(#ps-gloss)" opacity="0.4" />
+            <rect x={-9.5} y={-3.5} width={7} height={7} rx={1.2} fill="#7d1f1f" stroke={C.black} strokeWidth="0.9" />
+            <rect x={2.5} y={-3.5} width={7} height={7} rx={1.2} fill="#7d1f1f" stroke={C.black} strokeWidth="0.9" />
+            <path d="M -6 0 L 6 0" stroke="#f0c9c9" strokeWidth="1.2" opacity="0.5" />
+          </g>
+        </g>
+      );
+    // ---- §11 combinational gates ----
+    case "and-gate":
+    case "or-gate":
+    case "xor-gate":
+    case "nand-gate":
+    case "nor-gate":
+    case "not-gate":
+    case "schmitt":
+      return <GateArt kind={type} />;
+    case "adder":
+      return <DipArt label="HA" pins={pinsOfArt("adder", 4)} />;
+    case "decoder":
+      return <DipArt label="BCD7" pins={pinsOfArt("decoder", 11)} />;
+    // ---- §11 sequential ----
+    case "jk-ff":
+      return <DipArt label="JK" pins={pinsOfArt("jk-ff", 5)} />;
+    case "d-ff":
+      return <DipArt label="D" pins={pinsOfArt("d-ff", 4)} />;
+    case "sr-latch":
+      return <DipArt label="SR" pins={pinsOfArt("sr-latch", 4)} />;
+    case "counter":
+      return <DipArt label="CTR" pins={pinsOfArt("counter", 6)} />;
+    case "shift-reg":
+      return <DipArt label="SHF" pins={pinsOfArt("shift-reg", 6)} />;
+    case "johnson":
+      return <DipArt label="JON" pins={pinsOfArt("johnson", 5)} />;
   }
 }

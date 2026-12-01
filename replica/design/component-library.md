@@ -215,3 +215,29 @@ None remaining — see §6.
 1. Phase order: engine-first (recommended) vs strict §1→§11 order.
 2. Arduino C++ runtime: later milestone (recommended) vs inside this programme.
 3. First delivery wave after P0/P1: basics that make circuits run (recommended) vs your literal section order.
+---
+
+## §10 + §11 (P6 — E2) — logic, sequential & connectors (18 new, registry now **120**)
+
+| # | Component | Type id | Category | Prefix | Terms | Sim | Notes |
+|---|---|---|---|---|---|---|---|
+| 103 | 8-pin header | `header-8` | Connectors | HDR | 1–8 | ✅ | 1×8 pin strip, model + pins |
+| 104 | USB-A connector | `usb-a` | Connectors | USB | VBUS,D-,D+,GND | ✅ | receptacle model |
+| 105 | Jumper link | `jumper` | Connectors | JP | 1,2 | ✅ | 1 mΩ ideal short (bypasses termCountOf) |
+| 106 | AND gate | `and-gate` | Logic | G | A,B,Y | ✅ | truth table · Norton source · GateArt |
+| 107 | OR gate | `or-gate` | Logic | G | A,B,Y | ✅ | |
+| 108 | XOR gate | `xor-gate` | Logic | G | A,B,Y | ✅ | |
+| 109 | NAND gate | `nand-gate` | Logic | G | A,B,Y | ✅ | |
+| 110 | NOR gate | `nor-gate` | Logic | G | A,B,Y | ✅ | |
+| 111 | NOT gate (inverter) | `not-gate` | Logic | G | A,Y | ✅ | |
+| 112 | Schmitt trigger | `schmitt` | Logic | G | A,Y | ✅ | hysteresis3.0/2.0 |
+| 113 | Half/full adder | `adder` | Logic | ADD | A,B,S,CO | ✅ | |
+| 114 | BCD → 7-seg decoder | `decoder` | Logic | DEC | D0–D3,a–g | ✅ | 11 terms, DipArt |
+| 115 | JK flip-flop | `jk-ff` | Logic | FF | J,K,CLK,Q,Q' | ✅ | rising edge |
+| 116 | D flip-flop | `d-ff` | Logic | FF | D,CLK,Q,Q' | ✅ | rising edge |
+| 117 | SR latch | `sr-latch` | Logic | LAT | S,R,Q,Q' | ✅ | **level-sensitive** |
+| 118 | 4-bit counter | `counter` | Logic | CTR | CLK,RST,Q0–Q3 | ✅ | level-RST |
+| 119 | 4-bit shift register | `shift-reg` | Logic | SHF | CLK,SER,Q0–Q3 | ✅ | |
+| 120 | Johnson counter | `johnson` | Logic | JON | CLK,Q0–Q3 | ✅ | |
+
+Engine: `src/solver/digital.ts` (settle ≤10, `SimResult.dig`) · UI: Chrome `LogicPanel` truth table (live row + ✓/✗) · proof: `proof-p6.cjs` → `p6-logic.png`.

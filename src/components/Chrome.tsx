@@ -10,6 +10,7 @@ import { polylineLength, terminalPos } from "../canvas/routing";
 import type { Wire } from "../state/store";
 import { DeviceArt } from "../art/Pictorial";
 import { parseAndValidate, serialize } from "../state/psim";
+import { isLogic, isSeq, pinsOf, truthRows, V_HI } from "../solver/digital";
 import { exportPanelPdf, exportPanelPng } from "../canvas/export";
 import { generateArduinoSketch } from "../export/arduino";
 import { simulate } from "../solver/solver";
@@ -252,6 +253,7 @@ export function StatusBar() {
   const sim = simulate(s.devices, s.wires, s.pressed, s.running, {
     plcOut: s.plc.outputs,
     tripped: s.tripped,
+    dig: s.dig,
   });
   return (
     <footer className="statusbar" role="status">
@@ -340,6 +342,74 @@ export function LibraryPanel() {
   );
 }
 
+/** E2 truth-table test panel for §11 logic (live inputs/outputs vs expected) */
+function LogicPanel({ type, id, sim }: { type: string; id: string; sim: ReturnType<typeof simulate> }) {
+  const names = termsOf(type);
+  const tv = sim.readings[id]?.tv;
+  const { ins, outs } = pinsOf(type);
+  const lvl = (t: number) => ((tv?.[t] ?? 0) >= V_HI ? 1 : 0);
+  const liveIn = ins.map(lvl);
+  const liveOut = outs.map(lvl);
+  const rows = truthRows(type);
+  const pinName = (t: number) => names[t] ?? String(t + 1);
+
+  if (rows.length > 0) {
+    return (
+      <div className="tt-wrap">
+        <div className="tt-title">Truth table · live</div>
+        <div className="tt-scroll">
+          <table className="tt">
+            <thead>
+              <tr>
+                {ins.map((t) => (
+                  <th key={`i${t}`}>{pinName(t)}</th>
+                ))}
+                {outs.map((t) => (
+                  <th key={`o${t}`}>{pinName(t)}?</th>
+                ))}
+                <th>live</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, ri) => {
+                const cur = r.ins.every((b, i) => b === liveIn[i]);
+                const match = r.outs.every((b, i) => b === liveOut[i]);
+                return (
+                  <tr key={ri} className={cur ? "cur" : ""}>
+                    {r.ins.map((b, i) => (
+                      <td key={`i${i}`}>{b}</td>
+                    ))}
+                    {r.outs.map((b, i) => (
+                      <td key={`o${i}`}>{b}</td>
+                    ))}
+                    <td className={cur ? (match ? "ok" : "bad") : ""}>
+                      {cur ? (match ? "✓" : "✗") : ""}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  // sequential (or Schmitt): live pin levels + characteristic note
+  return (
+    <div className="tt-wrap">
+      <div className="tt-title">{isSeq(type) ? "Sequential · live state" : "Live levels"}</div>
+      <div className="pin-badges">
+        {[...ins, ...outs].map((t) => (
+          <span key={t} className={`pin-badge${lvl(t) ? " hi" : ""}`}>
+            {pinName(t)} {lvl(t) ? "1" : "0"}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function PropertiesPanel() {
   const s = useApp();
   const dispatch = useDispatchApp();
@@ -354,6 +424,7 @@ export function PropertiesPanel() {
   const sim = simulate(s.devices, s.wires, s.pressed, s.running, {
     plcOut: s.plc.outputs,
     tripped: s.tripped,
+    dig: s.dig,
   });
   const live = sel && s.running ? sim.readings[sel.id] : undefined;
 
@@ -601,6 +672,9 @@ export function PropertiesPanel() {
                 </div>
               </>
             )}
+
+            {/* ---- E2 truth-table test panel ---- */}
+            {sel && isLogic(sel.type) && <LogicPanel type={sel.type} id={sel.id} sim={sim} />}
 
             {/* ---- sensor process values ---- */}
             {sel.type === "proximity-sensor" && (

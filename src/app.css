@@ -411,6 +411,64 @@ body {
   fill: transparent;
   stroke: none;
 }
+
+/* E2 truth-table test panel (§11) */
+.tt-wrap {
+  margin-top: 6px;
+}
+.tt-title {
+  font: 500 10px var(--font-sans);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+.tt-scroll {
+  max-height: 176px;
+  overflow: auto;
+}
+.tt {
+  width: 100%;
+  border-collapse: collapse;
+  font: 500 11px var(--font-mono, monospace);
+}
+.tt th,
+.tt td {
+  border: 1px solid #d7dbe0;
+  padding: 2px 5px;
+  text-align: center;
+}
+.tt th {
+  background: #eef1f5;
+  font-weight: 600;
+}
+.tt tr.cur {
+  background: rgba(47, 91, 234, 0.14);
+}
+.tt td.ok {
+  color: var(--color-success);
+  font-weight: 700;
+}
+.tt td.bad {
+  color: #d14343;
+  font-weight: 700;
+}
+.pin-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pin-badge {
+  font: 600 10px var(--font-mono, monospace);
+  padding: 2px 7px;
+  border-radius: 9px;
+  background: #eceff3;
+  color: var(--color-text-muted);
+}
+.pin-badge.hi {
+  background: #2f5bea;
+  color: #fff;
+}
 .term.bb-hole.hot {
   stroke: var(--color-accent);
 }

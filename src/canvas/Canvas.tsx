@@ -107,6 +107,7 @@ export function Canvas() {
   const sim = simulate(s.devices, s.wires, s.pressed, s.running, {
     plcOut: s.plc.outputs,
     tripped: s.tripped,
+    dig: s.dig,
   });
 
   // release held buttons on any pointer-up

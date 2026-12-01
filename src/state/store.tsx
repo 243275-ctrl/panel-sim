@@ -1,3 +1,4 @@
+import type { DigState } from "../solver/digital";
 import {
   createContext,
   useContext,
@@ -121,7 +122,25 @@ export type DeviceType =
   | "analog-output"
   | "stone-sensor"
   | "water-flow-sensor"
-  | "thickness-sensor";
+  | "thickness-sensor"
+  | "header-8"
+  | "usb-a"
+  | "jumper"
+  | "and-gate"
+  | "or-gate"
+  | "xor-gate"
+  | "nand-gate"
+  | "nor-gate"
+  | "not-gate"
+  | "schmitt"
+  | "adder"
+  | "decoder"
+  | "jk-ff"
+  | "d-ff"
+  | "sr-latch"
+  | "counter"
+  | "shift-reg"
+  | "johnson";
 
 export interface Device {
   id: string;
@@ -187,6 +206,8 @@ export interface State {
   tripped: Record<string, boolean>;
   /** E6: LCD16×2 screen text per device — [line1, line2] */
   texts: Record<string, [string, string]>;
+  /** E2: digital state (logic outputs + CLK history) — runtime only */
+  dig: DigState;
 }
 
 export type Action =
@@ -309,6 +330,24 @@ const PREFIX: Record<DeviceType, string> = {
   "breadboard-full": "BB",
   "breadboard-half": "BB",
   "breadboard-mini": "BB",
+  "header-8": "HDR",
+  "usb-a": "USB",
+  "jumper": "JP",
+  "and-gate": "G",
+  "or-gate": "G",
+  "xor-gate": "G",
+  "nand-gate": "G",
+  "nor-gate": "G",
+  "not-gate": "G",
+  "schmitt": "G",
+  "adder": "ADD",
+  "decoder": "DEC",
+  "jk-ff": "FF",
+  "d-ff": "FF",
+  "sr-latch": "LAT",
+  "counter": "CTR",
+  "shift-reg": "SHF",
+  "johnson": "JON",
   diode: "D",
   zener: "ZD",
   "cap-polar": "C",
@@ -523,6 +562,7 @@ export const initial: State = {
   ladderOpen: false,
   tripped: {},
   texts: {},
+  dig: { out: {}, prev: {} },
 };
 
 function snap(s: State): DocSnap {
@@ -824,6 +864,7 @@ function base(state: State, a: Action): State {
         selection: null,
         wireFrom: null,
         tripped: {},
+        dig: { out: {}, prev: {} },
       };
     case "text": {
       const cur = state.texts[a.id] ?? ["", ""];
@@ -879,6 +920,7 @@ function base(state: State, a: Action): State {
         wires: a.wires,
         program: a.program ?? [],
         texts: a.texts ?? {},
+        dig: { out: {}, prev: {} },
         plc: emptyIO(),
         selection: null,
         wireFrom: null,
@@ -920,6 +962,7 @@ function base(state: State, a: Action): State {
       const sim = simulate(state.devices, state.wires, state.pressed, true, {
         plcOut: state.plc.outputs,
         tripped: state.tripped,
+        dig: state.dig,
       });
       for (const d of state.devices) {
         if (d.type !== "overload" || state.tripped[d.id]) continue;
@@ -929,6 +972,7 @@ function base(state: State, a: Action): State {
           return {
             ...state,
             tripped: { ...state.tripped, [d.id]: true },
+            dig: sim.dig ?? state.dig,
             notice: `${d.name} tripped: ${i.toFixed(2)} A > ${rating} A rating`,
           };
         }
@@ -942,8 +986,13 @@ function base(state: State, a: Action): State {
         state.plc,
         150,
         state.tripped,
+        sim.dig,
       );
-      return { ...state, plc: { ...io, scan: state.plc.scan + 1 } };
+      return {
+        ...state,
+        dig: sim.dig ?? state.dig,
+        plc: { ...io, scan: state.plc.scan + 1 },
+      };
     }
     case "ladder":
       return { ...state, ladderOpen: !state.ladderOpen };

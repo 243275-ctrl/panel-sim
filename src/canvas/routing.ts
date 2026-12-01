@@ -3,6 +3,7 @@
  * Electrical behaviour lives in the solver — this file only shapes paths.
  * No React, no store, no three.js: unit-testable in isolation.
  */
+import { pinLocal } from "../data/pins";
 import { termCount } from "../data/library";
 import { bbFootprint, bbHolePos, isBreadboard } from "../data/breadboard";
 
@@ -32,7 +33,11 @@ export function terminalPos(d: PosDevice, term: number): Pt {
   const count = termCount(d.type);
   let dx: number;
   let dy: number;
-  if (isBreadboard(d.type)) {
+  const custom = pinLocal(d.type, term);
+  if (custom) {
+    dx = custom.x;
+    dy = custom.y;
+  } else if (isBreadboard(d.type)) {
     // holes live inside the body — position comes from the §5 grid
     const h = bbHolePos(d.type, term);
     dx = h.x;

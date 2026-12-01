@@ -1,4 +1,5 @@
 import { bbHolePos, isBreadboard } from "../data/breadboard";
+import { pinLocal } from "../data/pins";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import {
@@ -30,7 +31,10 @@ const dev = (
 describe("art3d models (§14)", () => {
   it("ships exactly the P1 flagship set", () => {
     expect([...MODELED_TYPES].sort()).toEqual([
+
+      "adder",
       "ambient-light",
+      "and-gate",
       "battery-1.5v",
       "battery-9v",
       "battery-aa",
@@ -43,14 +47,21 @@ describe("art3d models (§14)", () => {
       "cap-polar",
       "coin-cell",
       "contactor",
+      "counter",
+      "d-ff",
+      "decoder",
       "diode",
       "dip-switch",
       "flex-sensor",
       "force-sensor",
       "gas-sensor",
       "gearmotor",
+      "header-8",
       "ir-remote",
       "ir-sensor",
+      "jk-ff",
+      "johnson",
+      "jumper",
       "keypad-4x4",
       "lamp",
       "lcd16x2",
@@ -58,23 +69,32 @@ describe("art3d models (§14)", () => {
       "led",
       "lemon",
       "motor-encoder",
+      "nand-gate",
       "neopixel",
       "neopixel-strip",
+      "nor-gate",
+      "not-gate",
+      "or-gate",
       "photodiode",
       "pir",
       "potato",
       "resistor",
       "rgb-led",
+      "schmitt",
       "seg7",
       "servo",
+      "shift-reg",
       "slide-switch",
       "source",
+      "sr-latch",
       "terminal-block",
       "tilt-switch",
       "tilt-switch-2",
       "tmp36",
       "ultrasonic",
-      "zener",
+      "usb-a",
+      "xor-gate",
+      "zener"
     ]);
     expect(hasModel3d("resistor")).toBe(true);
     expect(hasModel3d("plc")).toBe(false);
@@ -107,7 +127,7 @@ describe("art3d models (§14)", () => {
             // breadboard terminals are HOLES inside the body, not side studs
             const base = isBreadboard(type)
               ? bbHolePos(type, t)
-              : { x: t === 0 ? -30 : 30, y: 0 };
+              : (pinLocal(type, t) ?? { x: t === 0 ? -30 : 30, y: 0 });
             const local = new THREE.Vector3(base.x * sx, base.y, 0);
             const world = local.applyMatrix4(g.matrixWorld);
             const want = terminalPos(
