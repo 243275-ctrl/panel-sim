@@ -454,3 +454,9 @@ branches), then M3 motors + control.
 - **خط الإنتاج:** `tools/art/render.sh` — أوامر: `svg` (Inkscape SVG→PNG @dpi شفاف) · `sheet` (montage تواصلي) · `trim` (قص حواف شفافة) · `gimp` (دفعات headless).
 - **العرض الأولي (`tools/art/svg/`):** مقاومة (خزف +شرائط لون100Ω + مسامير معدنية + ظل/لمعان) · **DIP-14** (جسم بلاستيك أسود + notch + نقطة pin1 +14 سنّاً معدنياً) · **LED5mm** (قبة بتدرّج شعاعي + بريق + إطار معدني + أرجل) → `tools/art/out/` و `/home/user/art-showcase-v2.png`.
 - **الخطوة التالية:** حملة تدريجية لكل120 قطعة (فئة فئة) مع دمجها داخل `Pictorial.tsx` **مع الحفاظ على الفنّ-عقد120 ومواقع `<Tab>`** واختبارات الفن — الصور النقطية للعرض فقط، التطبيق يبقى SVG تفاعلي.
+
+### عينات الأسلوب الواقعي لكل الفئات (22 قطعة — للاعتماد)
+- **المولّد:** `tools/art/gen_samples.py` —22 قطعة بطلة عبر14 فئة (Power×2, Controls×2, Indicators×2, Switching×2, Protection×2, Passives×2, Sensors×2, Motors×2, Connection, Connectors, Logic, Drives, Instruments, Automation) — تدرّجات مشتركة (metal/gold/cu/grey/dark/white/lenses) + ظلال + لمعان + تسميات.
+- **التصيير:** Inkscape @150dpi → `tools/art/out/samples/*.png` (22/22 مُتحقَّق: بصمات فريدة + ألوان متوافقة).
+- **الألواح:** `/home/user/sheet-a.jpg` (11) + `/home/user/sheet-b.jpg` (11) + `/home/user/art-categories-showcase.jpg` (الكل) — **تم التحقق البصري: الجميع بجودة عالية ونمط موحّد.**
+- **ملاحظة:** معاينة read_file تعطّت مع الصور الطويلة (>~600px ارتفاع) — الحل: ألواح ≤~670×570.

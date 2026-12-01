@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 170" width="320" height="170">
+<defs>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".4" stop-color="#c2c9d0"/>
+    <stop offset=".6" stop-color="#949ca4"/><stop offset="1" stop-color="#5d656d"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffe9a3"/><stop offset=".45" stop-color="#e6b93f"/>
+    <stop offset="1" stop-color="#9c7719"/></linearGradient>
+  <linearGradient id="cu" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f0b27a"/><stop offset=".5" stop-color="#c9752f"/>
+    <stop offset="1" stop-color="#8a4a1c"/></linearGradient>
+  <linearGradient id="grey" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#eef0f3"/><stop offset=".5" stop-color="#c9ced4"/>
+    <stop offset="1" stop-color="#9aa1a9"/></linearGradient>
+  <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#454b53"/><stop offset=".25" stop-color="#2a2e34"/>
+    <stop offset="1" stop-color="#14161a"/></linearGradient>
+  <linearGradient id="white" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eceef1"/>
+    <stop offset="1" stop-color="#c6cbd1"/></linearGradient>
+  <radialGradient id="lensG" cx=".38" cy=".32" r=".75">
+    <stop offset="0" stop-color="#9dffcf"/><stop offset=".3" stop-color="#2fd08a"/>
+    <stop offset=".75" stop-color="#12a05f"/><stop offset="1" stop-color="#0a6c40"/></radialGradient>
+  <radialGradient id="lensR" cx=".38" cy=".32" r=".75">
+    <stop offset="0" stop-color="#ff9d9d"/><stop offset=".3" stop-color="#ff5252"/>
+    <stop offset=".75" stop-color="#d61f1f"/><stop offset="1" stop-color="#8e0d0d"/></radialGradient>
+  <filter id="sh" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="sh2" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
+  <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
+    <feGaussianBlur stdDeviation="10" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs><ellipse cx="160" cy="148" rx="108" ry="9" fill="#000" opacity="0.32" filter="url(#sh)"/>
+<g fill="url(#metal)">
+<rect x="58" y="24" width="13" height="34" rx="4"/><rect x="92" y="24" width="13" height="34" rx="4"/>
+<rect x="126" y="24" width="13" height="34" rx="4"/><rect x="160" y="24" width="13" height="34" rx="4"/>
+<rect x="194" y="24" width="13" height="34" rx="4"/><rect x="228" y="24" width="13" height="34" rx="4"/>
+<rect x="58" y="112" width="13" height="34" rx="4"/><rect x="92" y="112" width="13" height="34" rx="4"/>
+<rect x="126" y="112" width="13" height="34" rx="4"/><rect x="160" y="112" width="13" height="34" rx="4"/>
+<rect x="194" y="112" width="13" height="34" rx="4"/><rect x="228" y="112" width="13" height="34" rx="4"/></g>
+<rect x="44" y="50" width="212" height="70" rx="9" fill="url(#dark)"/>
+<rect x="48" y="54" width="204" height="16" rx="7" fill="#4a515a" opacity=".55"/>
+<path d="M140 50 a13 13 0 0 0 26 0 z" fill="#000"/>
+<circle cx="66" cy="70" r="7" fill="#d8dde3"/>
+<rect x="88" y="84" width="120" height="22" rx="4" fill="#1f6fb8"/>
+<text x="148" y="100" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#fff">74HC08</text>
+<rect x="44" y="108" width="212" height="12" rx="5" fill="#000" opacity=".45"/></svg>

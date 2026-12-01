@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 130" width="300" height="130">
+<defs>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".4" stop-color="#c2c9d0"/>
+    <stop offset=".6" stop-color="#949ca4"/><stop offset="1" stop-color="#5d656d"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffe9a3"/><stop offset=".45" stop-color="#e6b93f"/>
+    <stop offset="1" stop-color="#9c7719"/></linearGradient>
+  <linearGradient id="cu" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f0b27a"/><stop offset=".5" stop-color="#c9752f"/>
+    <stop offset="1" stop-color="#8a4a1c"/></linearGradient>
+  <linearGradient id="grey" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#eef0f3"/><stop offset=".5" stop-color="#c9ced4"/>
+    <stop offset="1" stop-color="#9aa1a9"/></linearGradient>
+  <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#454b53"/><stop offset=".25" stop-color="#2a2e34"/>
+    <stop offset="1" stop-color="#14161a"/></linearGradient>
+  <linearGradient id="white" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eceef1"/>
+    <stop offset="1" stop-color="#c6cbd1"/></linearGradient>
+  <radialGradient id="lensG" cx=".38" cy=".32" r=".75">
+    <stop offset="0" stop-color="#9dffcf"/><stop offset=".3" stop-color="#2fd08a"/>
+    <stop offset=".75" stop-color="#12a05f"/><stop offset="1" stop-color="#0a6c40"/></radialGradient>
+  <radialGradient id="lensR" cx=".38" cy=".32" r=".75">
+    <stop offset="0" stop-color="#ff9d9d"/><stop offset=".3" stop-color="#ff5252"/>
+    <stop offset=".75" stop-color="#d61f1f"/><stop offset="1" stop-color="#8e0d0d"/></radialGradient>
+  <filter id="sh" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="sh2" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
+  <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
+    <feGaussianBlur stdDeviation="10" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs><ellipse cx="150" cy="106" rx="96" ry="7" fill="#000" opacity="0.32" filter="url(#sh)"/>
+<rect x="76" y="46" width="148" height="44" rx="16" fill="#eef4f7" opacity=".85"/>
+<rect x="76" y="46" width="148" height="44" rx="16" fill="none" stroke="#c2cbd2" stroke-width="2"/>
+<rect x="76" y="46" width="148" height="14" rx="7" fill="#fff" opacity=".8"/>
+<rect x="40" y="48" width="44" height="40" rx="8" fill="url(#metal)"/>
+<rect x="216" y="48" width="44" height="40" rx="8" fill="url(#metal)"/>
+<rect x="44" y="52" width="36" height="8" rx="4" fill="#fff" opacity=".6"/>
+<path d="M96 68 h108" stroke="#8d959d" stroke-width="2.5" fill="none"/>
+<path d="M140 68 l8 -10 l10 20 l8 -10" stroke="#5d656d" stroke-width="2.5" fill="none"/>
+<text x="150" y="90" text-anchor="middle" font-family="Arial" font-size="12" fill="#5d656d">6.3A 250V</text></svg>
