@@ -5,6 +5,7 @@
  * never mirrored; rotation is applied by the caller group — both match
  * `terminalPos` exactly (tested).
  */
+import { BB_PITCH, bbRails, bbRows } from "../data/breadboard";
 import * as THREE from "three";
 import {
   DARK_METAL,
@@ -1151,6 +1152,11 @@ const models: Record<string, Model> = {
     tag.position.set(0, 13.5, front);
     g.add(tag);
   },
+
+  // ---- §5 breadboards: real hole grid via top-face texture ----
+  "breadboard-full": (g, d) => bbModel(g, d.type, 30, true),
+  "breadboard-half": (g, d) => bbModel(g, d.type, 15, true),
+  "breadboard-mini": (g, d) => bbModel(g, d.type, 15, false),
 };
 
 export const MODELED_TYPES = Object.keys(models);
@@ -1163,6 +1169,110 @@ export function hasModel3d(type: string): boolean {
 export const DEVICE_Z = 9;
 
 /** build a device model group in world coords (rotation about the anchor) */
+/** shared breadboard body + textured top face */
+function bbModel(g: THREE.Group, type: string, rows: number, rails: boolean): void {
+  const pitch = BB_PITCH;
+  const worldW = (rows - 1) * pitch + 14;
+  const worldH = rails ? 88 : 60;
+  g.add(roundedBox(worldW, worldH, 4, 2.5, mat("#f2efe6", { rough: 0.85 })));
+  const tex = breadboardTexture(type);
+  if (tex) {
+    const face = new THREE.Mesh(
+      // DoubleSide: syncCam's y-down camera inverts winding (see labelPlane)
+      new THREE.PlaneGeometry(worldW - 3, worldH - 3),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide }),
+    );
+    face.position.z = 2.78;
+    g.add(face);
+  }
+  // underside skirt (pokes below the bevelled body)
+  const skirt = new THREE.Mesh(
+    new THREE.BoxGeometry(worldW - 2, worldH - 2, 1.4),
+    mat("#d9d4c8", { rough: 0.9 }),
+  );
+  skirt.position.z = -2.9;
+  g.add(skirt);
+}
+
+/** top-surface texture for breadboards: holes, numbers, rails (needs DOM) */
+function breadboardTexture(type: string): THREE.Texture | null {
+  if (typeof document === "undefined") return null; // headless tests
+  const rows = bbRows(type);
+  const rails = bbRails(type);
+  const pitch = BB_PITCH;
+  const worldW = (rows - 1) * pitch + 14;
+  const worldH = rails ? 88 : 60;
+  const px = 5;
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(worldW * px);
+  cv.height = Math.round(worldH * px);
+  const ctx = cv.getContext("2d");
+  if (!ctx) return null;
+  const X = (wx: number) => (wx + worldW / 2) * px;
+  const Y = (wy: number) => (wy + worldH / 2) * px;
+  ctx.fillStyle = "#f2efe6";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  // centre channel
+  ctx.fillStyle = "#ddd8cb";
+  ctx.fillRect(X(-worldW / 2 + 4), Y(-2.4), (worldW - 8) * px, 4.8 * px);
+  // signal holes
+  const hole = (wx: number, wy: number, r: number) => {
+    ctx.beginPath();
+    ctx.arc(X(wx), Y(wy), r * px, 0, Math.PI * 2);
+    ctx.fillStyle = "#3f454d";
+    ctx.fill();
+    ctx.strokeStyle = "#a8a193";
+    ctx.lineWidth = 0.5 * px;
+    ctx.stroke();
+  };
+  const xAt = (r: number) => (r - (rows - 1) / 2) * pitch;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < 5; c++) hole(xAt(r), -24.5 + c * pitch, 1.7);
+    for (let c = 0; c < 5; c++) hole(xAt(r), 2.5 + c * pitch, 1.7);
+  }
+  // row numbers
+  ctx.fillStyle = "#7a7466";
+  ctx.font = `${2.8 * px}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let r = 0; r < rows; r++) ctx.fillText(String(r + 1), X(xAt(r)), Y(29.6));
+  // column letters
+  const letters = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+  letters.forEach((L, i) => {
+    const wy = i < 5 ? -24.5 + i * pitch : 2.5 + (i - 5) * pitch;
+    ctx.fillText(L, X(-(worldW / 2) + 3), Y(wy));
+  });
+  if (rails) {
+    const stripe = (wy: number, color: string) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2 * px;
+      ctx.beginPath();
+      ctx.moveTo(X(-worldW / 2 + 3), Y(wy));
+      ctx.lineTo(X(worldW / 2 - 3), Y(wy));
+      ctx.stroke();
+    };
+    stripe(-33, "#d84b4b");
+    stripe(-38.5, "#4b6fd8");
+    stripe(38.5, "#d84b4b");
+    stripe(33, "#4b6fd8");
+    for (let r = 0; r < rows; r++) {
+      hole(xAt(r), -33, 1.5);
+      hole(xAt(r), -38.5, 1.5);
+      hole(xAt(r), 38.5, 1.5);
+      hole(xAt(r), 33, 1.5);
+    }
+    ctx.fillStyle = "#d84b4b";
+    ctx.fillText("+", X(-(worldW / 2) + 8), Y(-30.6));
+    ctx.fillStyle = "#4b6fd8";
+    ctx.fillText("\u2212", X(-(worldW / 2) + 8), Y(-41));
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 4;
+  // our GL world is y-down (see labelPlane): default flipY draws text upside down
+  tex.flipY = false;
+  return tex;
+}
+
 export function buildDeviceGroup(d: GlDevice): THREE.Group {
   const model = models[d.type];
   const g = new THREE.Group();

@@ -167,7 +167,23 @@ Zoom-to-detail: existing `view.k` sync, allow k→8 with device LODs (labels app
   LCD renders "HELLO WORLD" in WebGL, LED Colour select + Forward voltage
   fields, servo/NeoPixel live sliders, IR button select, dangling-fault toast
   (+9 more), zero page errors (`p4-outputs.png`, `p4-outputs2.png`).
-- **P5 §5 Breadboards (E5)**.
+- **P5 §5 Breadboards (E5)** ✓ — three sizes (full30×10 +4 rails, half15×10 +
+  rails, mini15×10) with real hole grids: `breadboard.ts` geometry (pitch5.5,
+  a–j rows, rail strips, group ids), terminals = every hole (`bbTermCount`
+  420/210/150, kinds `pwr+/gnd` per rail, `sim:true`), MNA registers **wired
+  holes only** + unions strip/rail groups (`regTerms` in both pre-reg loops,
+  connectivity + `optionalTerm` true → no dangling faults), art contract102
+  (numbered rows, a–j letters, red/blue rails, ±, centre-channel gap),
+  3-D textured top face (hole grid canvas texture — DoubleSide + flipY=false
+  per the y-down camera), footprint-driven selection ring/hit-rect/labels,
+  shrunken hole markers (SVG `.bb-hole` transparent — texture draws holes),
+  smart-routing obstacle exclusion (source + cursor-body) so hole wires don't
+  wrap the board, terminal click selects the device in select mode (board is
+  all-holes). Tests: +6 E5 connectivity (same-strip/different-row/centre
+  channel/rail polarisation/unwired-no-fault/half+mini) → **124/124**; art
+  contract102, art3d45-set + stud test exempt for hole terminals. Browser:
+  AR search "لوحة توزيع", place + zoom, hole→hole wire (4 wires), properties
+  hint, zero errors (`p5-breadboard.png`).
 - **P6 §10 Connectors + §11 Logic (E2)** — truth-table test panel.
 - **P7 §8 ICs + §9 Power control (E1 nonlinear)**.
 - **P8 §7 Instruments (E4)**.

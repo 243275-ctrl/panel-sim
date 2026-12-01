@@ -88,6 +88,9 @@ export const AR: Record<string, ArName> = {
   "ir-remote": { label: "ريموت IR", meta: "مرسل بشاشة" },
   seg7: { label: "شاشة7 أجزاء", meta: "شريعة مشتركة سالبة" },
   lcd16x2: { label: "شاشة LCD16×2", meta: "أحرف لاتينية" },
+  "breadboard-full": { label: "لوحة توزيع كاملة", meta: "30 صفًا · قضبان طاقة" },
+  "breadboard-half": { label: "لوحة توزيع نصف", meta: "15 صفًا · قضبان طاقة" },
+  "breadboard-mini": { label: "لوحة توزيع مصغرة", meta: "15 صفًا بلا قضبان" },
   // Motors
   motor: { label: "محرك ثلاثي الطور", meta: "تزامني6/9/12" },
   "motor-1ph": { label: "محرك أحادي الطور", meta: "مع مكثف" },

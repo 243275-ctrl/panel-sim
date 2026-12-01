@@ -10,6 +10,7 @@ import { termsOf, TYPE_META, termCount } from "../data/library";
 import { DeviceArt } from "../art/Pictorial";
 import { simulate } from "../solver/solver";
 import { deviceRect, routeWire, terminalPos, wirePath, type Pt } from "./routing";
+import { bbFootprint, isBreadboard } from "../data/breadboard";
 import { WireGL, type GlWire } from "./WireGL";
 import { DeviceGL, type GlDevice } from "./DeviceGL";
 import { hasModel3d } from "../art3d";
@@ -277,6 +278,10 @@ export function Canvas() {
   ) => {
     e.stopPropagation();
     if (s.tool === "place") return;
+    // select mode: a hole click also selects its device — breadboards are
+    // all-holes, so without this they can never be selected (body unreachable)
+    if (s.tool === "select")
+      dispatch({ t: "select", sel: { kind: "d", id: d.id } });
     draftRef.current = { x: e.clientX, y: e.clientY, moved: false };
     dispatch({ t: "wireClick", dev: d.id, term });
   };
@@ -332,7 +337,15 @@ export function Canvas() {
     const manual = s.wireFrom?.bends ?? [];
     if (manual.length) return [fromPos, ...manual, pt];
     // same smart router as create: the rubber band never cuts through a body
-    const obstacles = s.devices.map(deviceRect);
+    // exclude the source device and whatever body the cursor is aiming into
+    // (breadboard holes live INSIDE the board rect — routing must not wrap
+    // around the board just to leave or reach a hole)
+    const srcId = s.wireFrom?.dev;
+    const inRect = (r: { x: number; y: number; w: number; h: number }, p: Pt) =>
+      p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+    const obstacles = s.devices
+      .filter((d) => d.id !== srcId && !inRect(deviceRect(d), pt))
+      .map((d) => deviceRect(d));
     const others = wireViews.map((v) => v.pts);
     return [fromPos, ...routeWire(fromPos, pt, obstacles, others), pt];
   })();
@@ -659,6 +672,7 @@ function DeviceG(props: {
 }) {
   const { d, lit, readout, readings, io, chans, text, spin, selected, wireMode, wireFromHere, k } = props;
   const rot = d.rot ?? 0;
+  const fp = isBreadboard(d.type) ? bbFootprint(d.type) : { w: 46, h: 44 };
   return (
     <g
       transform={`translate(${d.x} ${d.y})`}
@@ -671,16 +685,22 @@ function DeviceG(props: {
       {selected && (
         <rect
           className="sel-ring"
-          x={-44}
-          y={-40}
-          width={88}
-          height={80}
+          x={isBreadboard(d.type) ? -fp.w : -44}
+          y={isBreadboard(d.type) ? -fp.h : -40}
+          width={isBreadboard(d.type) ? fp.w * 2 : 88}
+          height={isBreadboard(d.type) ? fp.h * 2 : 80}
           rx={8}
         />
       )}
       {hasModel3d(d.type) ? (
         //3-D model is rendered by DeviceGL under this layer — keep a hit area
-        <rect x={-46} y={-44} width={92} height={88} fill="transparent" />
+        <rect
+          x={-fp.w - 2}
+          y={-fp.h - 2}
+          width={fp.w * 2 + 4}
+          height={fp.h * 2 + 4}
+          fill="transparent"
+        />
       ) : (
         <g transform={`rotate(${rot})${d.flip ? " scale(-1 1)" : ""}`}>
           <DeviceArt
@@ -695,7 +715,11 @@ function DeviceG(props: {
           />
         </g>
       )}
-      <text className="dev-label" y={44} textAnchor="middle">
+      <text
+        className="dev-label"
+        y={isBreadboard(d.type) ? fp.h + 10 : 44}
+        textAnchor="middle"
+      >
         {deviceLabel(d, readings)}
       </text>
       {Array.from({ length: termCount(d.type) }, (_, t) => {
@@ -705,15 +729,23 @@ function DeviceG(props: {
         return (
           <g key={t} transform={`translate(${lx} ${ly})`}>
             <circle
-              className={`term ${wireMode ? "hot" : ""} ${wireFromHere === t ? "on" : ""}`}
-              r={(wireMode ? 7 : 5) / Math.max(0.6, k)}
+              className={`term ${wireMode ? "hot" : ""} ${
+                wireFromHere === t ? "on" : ""
+              }${isBreadboard(d.type) ? " bb-hole" : ""}`}
+              r={
+                (isBreadboard(d.type) ? (wireMode ? 3.4 : 2.4) : wireMode ? 7 : 5) /
+                Math.max(0.6, k)
+              }
               data-dev={d.id}
               data-term={t}
               onPointerDown={(e) => props.onTerminalPointerDown(e, d, t)}
               style={{ cursor: wireMode ? "crosshair" : "pointer" }}
             />
             <circle
-              r={(wireMode ? 16 : 11) / Math.max(0.6, k)}
+              r={
+                (isBreadboard(d.type) ? (wireMode ? 9.5 : 7) : wireMode ? 16 : 11) /
+                Math.max(0.6, k)
+              }
               fill="transparent"
               data-dev={d.id}
               data-term={t}

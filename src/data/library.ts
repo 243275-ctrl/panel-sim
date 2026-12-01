@@ -2,6 +2,7 @@
 // Covers every public category of the reference product; all parts free.
 // `sim` marks what the solver understands today (grows with M2/M3/M4).
 import type { DeviceType } from "../state/store";
+import { bbRows, bbRails, type BbType } from "./breadboard";
 import { AR } from "../i18n/components";
 
 /** terminal electrical kind — drives auto-colour (G4) and compat hints */
@@ -18,6 +19,27 @@ export interface LibItem {
   terms: string[];
   /** optional terminal kinds aligned with terms — auto-colour + compat */
   kinds?: TermKind[];
+}
+
+
+/** breadboard terms/kinds — generated from the §5 hole scheme */
+function bbEntry(type: BbType, label: string, meta: string) {
+  const rows = bbRows(type);
+  const terms: string[] = [];
+  const kinds: TermKind[] = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < 10; c++) {
+      terms.push(`${String.fromCharCode(97 + (c % 5))}${r + 1}${c >= 5 ? "'" : ""}`);
+      kinds.push("sig");
+    }
+  if (bbRails(type)) {
+    for (const k of ["pwr+", "gnd", "pwr+", "gnd"] as const) // strip order: top+, top−, bottom+, bottom−
+      for (let r = 0; r < rows; r++) {
+        terms.push(`R${k === "pwr+" ? "+" : "-"}${r + 1}`);
+        kinds.push(k);
+      }
+  }
+  return { type, label, meta, category: "Connection" as const, prefix: "BB", sim: true, terms, kinds };
 }
 
 export const LIBRARY: LibItem[] = [
@@ -99,6 +121,9 @@ export const LIBRARY: LibItem[] = [
   { type: "ir-remote", label: "IR remote", meta: "button transmitter", category: "Controls", prefix: "IR", sim: true, terms: ["+", "−"], kinds: ["pwr+", "gnd"] },
   { type: "seg7", label: "7-segment display", meta: "common cathode,10 pins", category: "Indicators", prefix: "SD", sim: true, terms: ["a", "b", "c", "d", "e", "f", "g", "dp", "CC1", "CC2"] },
   { type: "lcd16x2", label: "LCD16×2", meta: "character display", category: "Indicators", prefix: "LCD", sim: true, terms: ["VSS", "VDD", "V0", "RS", "RW", "E", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "LED-", "LED+"], kinds: ["gnd", "pwr+", "sig", "sig", "sig", "sig", "sig", "sig", "sig", "sig", "sig", "sig", "sig", "sig", "sig", "pwr+"] },
+  bbEntry("breadboard-full", "Breadboard, full", "30 rows · rails"),
+  bbEntry("breadboard-half", "Breadboard, half", "15 rows · rails"),
+  bbEntry("breadboard-mini", "Breadboard, mini", "15 rows · no rails"),
   // ---- Motors ----
   { type: "motor", label: "Motor, 3-phase", meta: "6/9/12-lead induction", category: "Motors", prefix: "M", sim: false, terms: ["U1", "W1"] },
   { type: "motor-1ph", label: "Motor, 1-phase", meta: "with capacitor", category: "Motors", prefix: "M", sim: false, terms: ["U", "Z"] },

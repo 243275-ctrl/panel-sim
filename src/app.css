@@ -405,6 +405,19 @@ body {
 .term.hot {
   stroke: var(--color-accent);
 }
+
+/* breadboard holes: transparent markers — the3D texture draws the visible hole */
+.term.bb-hole {
+  fill: transparent;
+  stroke: none;
+}
+.term.bb-hole.hot {
+  stroke: var(--color-accent);
+}
+.term.bb-hole.on {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
 .term.on {
   fill: var(--color-accent);
   stroke: var(--color-accent);

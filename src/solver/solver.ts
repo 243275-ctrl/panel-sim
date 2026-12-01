@@ -1,5 +1,6 @@
 // panel-sim circuit solver — M3: loop detection + MNA + PLC scan + settling.
 // Pure module, no DOM, deterministic.
+import { bbGroupOf, isBreadboard } from "../data/breadboard";
 import type { DeviceType } from "../state/store";
 import {
   emfOf,
@@ -157,6 +158,9 @@ const MODELLED: DeviceType[] = [
   "ir-remote",
   "seg7",
   "lcd16x2",
+  "breadboard-full",
+  "breadboard-half",
+  "breadboard-mini",
   "pt100",
   "plc",
   "terminal-block",
@@ -237,6 +241,7 @@ export function simulate(
   }
   // terminals that may stay unwired: module I/O, optional data/backlight pins
   const optionalTerm = (type: DeviceType, t: number): boolean => {
+    if (isBreadboard(type)) return true; // every hole is optional
     if (
       type === "plc" ||
       type === "vfd" ||
@@ -252,6 +257,7 @@ export function simulate(
     return false;
   };
   for (const d of devices) {
+    if (isBreadboard(d.type)) continue; // holes never fault
     const n = termCountOfDev(d);
     for (let t = 0; t < n; t++)
       if (!touched.has(termKey(d.id, t)) && !optionalTerm(d.type, t)) {
@@ -322,6 +328,21 @@ export function simulate(
   for (const d of devices) {
     if (bridges(d)) uf.union(termKey(d.id, 0), termKey(d.id, 1));
     for (const [a, b] of extraPairs(d)) uf.union(termKey(d.id, a), termKey(d.id, b));
+    if (isBreadboard(d.type)) {
+      // tie-strip connectivity among wired holes (same rule as solveNodal)
+      const wired = new Set<number>();
+      for (const w of wires) {
+        if (w.a.dev === d.id) wired.add(w.a.term);
+        if (w.b.dev === d.id) wired.add(w.b.term);
+      }
+      const first = new Map<string, number>();
+      for (const t of wired) {
+        const g = bbGroupOf(d.type, t);
+        const f = first.get(g);
+        if (f === undefined) first.set(g, t);
+        else uf.union(termKey(d.id, f), termKey(d.id, t));
+      }
+    }
   }
 
   // loop detection + short-circuit guard

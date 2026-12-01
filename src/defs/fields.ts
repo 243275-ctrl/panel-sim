@@ -208,6 +208,9 @@ export const PARAM_FIELDS: Record<string, ParamField[]> = {
   ],
   seg7: [{ kind: "hint", text: "Common cathodes to GND; drive segment anodes a…dp to light them. CC1/CC2 are tied together." }],
   "lcd16x2": [{ kind: "hint", text: "Power VSS/GND + VDD; set the two text lines in the panel below. Control/data pins are pass-through." }],
+  "breadboard-full": [{ kind: "hint", text: "30 rows ×10 holes (a–e / f–j strips) +4 power rails. Strip holes are one node; the centre channel splits the banks." }],
+  "breadboard-half": [{ kind: "hint", text: "15 rows ×10 holes +4 power rails — same tie strips as the full board." }],
+  "breadboard-mini": [{ kind: "hint", text: "15 rows ×10 holes, no power rails —5-hole strips across each row." }],
   // -- controls hint --
   button: [
     {

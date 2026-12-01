@@ -399,3 +399,20 @@ branches), then M3 motors + control.
   HELLO WORLD in GL, LED Colour=Green + Vf fields, servo angle & neopixel hue
   live sliders, IR button select, dangling toast "+9 more", **zero errors**
   (`p4-outputs.png`, `p4-outputs2.png`).
+
+- **2026-11-24 — component library P5 §5 breadboards (E5).** Full/half/mini
+  breadboards with electrically real hole grids: `src/data/breadboard.ts`
+  (pitch, a–j signal rows, power-rail strips, group ids, footprints); library
+  + i18n + field hints (102 types); `terminalPos` per-hole + type-aware
+  `deviceRect`; MNA wired-hole registration (both pre-reg loops via `regTerms`)
+  with strip/rail group unions — unwired holes cost no nodes, no dangling
+  faults (`optionalTerm` true for bb); art contract **102** (numbers, letters,
+  red/blue rails, centre channel); 3-D textured top face — canvas hole-grid
+  texture, `DoubleSide` + `flipY=false` (y-down camera winding, same as
+  labelPlane), face at z=2.78 (bevel top); transparent SVG `.bb-hole`
+  markers so the texture shows through; smart-routing obstacles exclude the
+  source device and cursor-body; hole click selects the device in select mode.
+  Fixed en route: `vAt` no longer lazily indexes unregistered nodes (breadboard
+  readings). Verified: tsc clean · vitest **124/124 (+6 E5)** · art102 ·
+  art3d45 · build · browser: AR search, place/zoom, hole→hole wire (4 wires),
+  properties hint, zero errors (`p5-breadboard.png`).

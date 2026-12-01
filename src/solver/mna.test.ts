@@ -464,3 +464,66 @@ describe("E6 outputs", () => {
     expect(b.lit.has("BZ1")).toBe(true);
   });
 });
+
+// ---- E5: breadboards — real tie strips, rails, channels ----
+describe("E5 breadboards", () => {
+  const BB = (): SolDevice => ({ id: "BB1", type: "breadboard-full", name: "BB1", params: {} });
+  // term scheme (full): signal r*10+c (r0-based, c0-4=a-e top,5-9=f-j),
+  // rails base300: top+300-329, top−330-359, bottom+360-389, bottom−390-419
+  const loop = (fromTerm: number, toTerm: number): SolWire[] => [
+    w("w1", "V1", 1, "BB1", fromTerm),
+    w("w2", "BB1", toTerm, "H1", 0),
+    w("w3", "H1", 1, "V1", 0),
+  ];
+
+  it("holes in the same5-hole strip are one node", () => {
+    // a5 (term40) and c5 (term42) share strip row5 top bank
+    const res = simulate([V(24), BB(), H()], loop(40, 42), [], true);
+    expect(res.faults).toEqual([]);
+    expect(res.lit.has("H1")).toBe(true);
+  });
+
+  it("holes in different rows are isolated", () => {
+    // a5 (term40) powered, lamp on b1 (term1) — different strips
+    const res = simulate([V(24), BB(), H()], loop(40, 1), [], true);
+    expect(res.lit.has("H1")).toBe(false);
+  });
+
+  it("the centre channel splits a–e from f–j", () => {
+    // a5 (term40, top bank) vs f5 (term45, bottom bank) — same row, other side
+    const res = simulate([V(24), BB(), H()], loop(40, 45), [], true);
+    expect(res.lit.has("H1")).toBe(false);
+  });
+
+  it("power rails run the full length but stay polarised", () => {
+    // top+ rail: term300 (row1) ↔ term329 (row30) — one node
+    const res = simulate([V(24), BB(), H()], loop(300, 329), [], true);
+    expect(res.lit.has("H1")).toBe(true);
+    // top+ (300) vs top− (330) — never connected
+    const pol = simulate([V(24), BB(), H()], loop(300, 330), [], true);
+    expect(pol.lit.has("H1")).toBe(false);
+  });
+
+  it("unwired holes never fault and the matrix stays small", () => {
+    // only2 of420 holes wired — no dangling faults, solve succeeds
+    const res = simulate([V(24), BB(), H()], loop(40, 42), [], true);
+    expect(res.faults).toEqual([]);
+    expect(res.readings.H1.i).toBeGreaterThan(0.1);
+    expect(res.readings.BB1.tv?.length).toBe(420);
+    // unwired holes report0 V (never registered as nodes)
+    expect(res.readings.BB1.tv?.[100]).toBe(0);
+  });
+
+  it("half and mini boards follow their own grids", () => {
+    const half = (): SolDevice => ({ id: "BB1", type: "breadboard-half", name: "BB1", params: {} });
+    // half:15 rows → signal150, rails base150 (top+150-164)
+    const res = simulate([V(24), half(), H()], loop(0, 2), [], true); // a1,c1 same strip
+    expect(res.lit.has("H1")).toBe(true);
+    const rail = simulate([V(24), half(), H()], loop(150, 164), [], true); // top+ ends
+    expect(rail.lit.has("H1")).toBe(true);
+    const mini = (): SolDevice => ({ id: "BB1", type: "breadboard-mini", name: "BB1", params: {} });
+    const m = simulate([V(24), mini(), H()], loop(0, 2), [], true);
+    expect(m.lit.has("H1")).toBe(true);
+    expect(m.faults).toEqual([]);
+  });
+});

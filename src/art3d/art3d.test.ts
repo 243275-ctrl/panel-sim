@@ -1,3 +1,4 @@
+import { bbHolePos, isBreadboard } from "../data/breadboard";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import {
@@ -34,6 +35,9 @@ describe("art3d models (§14)", () => {
       "battery-9v",
       "battery-aa",
       "battery-aaa",
+      "breadboard-full",
+      "breadboard-half",
+      "breadboard-mini",
       "bulb",
       "button",
       "cap-polar",
@@ -100,7 +104,11 @@ describe("art3d models (§14)", () => {
           g.updateMatrixWorld(true);
           const sx = flip ? -1 : 1;
           for (const t of [0, 1]) {
-            const local = new THREE.Vector3((t === 0 ? -30 : 30) * sx, 0, 0);
+            // breadboard terminals are HOLES inside the body, not side studs
+            const base = isBreadboard(type)
+              ? bbHolePos(type, t)
+              : { x: t === 0 ? -30 : 30, y: 0 };
+            const local = new THREE.Vector3(base.x * sx, base.y, 0);
             const world = local.applyMatrix4(g.matrixWorld);
             const want = terminalPos(
               { type, x: d.x, y: d.y, rot, flip },

@@ -4,6 +4,7 @@
 // Multi-terminal devices: PLC (pwr + 4 DI + 4 DO), VFD (out/in/DI).
 // E1 additions: piecewise-linear Newton iteration for diode/zener branches
 // and C/L companion models (histories arrive via SolveOpt.hist).
+import { bbGroupOf, bbTermCount, isBreadboard } from "../data/breadboard";
 import type { DeviceType } from "../state/store";
 
 export interface Reading {
@@ -78,6 +79,7 @@ export function termCountOfDev(d: SolDevice): number {
   if (d.type === "motor-encoder") return 4;
   if (d.type === "seg7") return 10;
   if (d.type === "lcd16x2") return 16;
+  if (isBreadboard(d.type)) return bbTermCount(d.type);
   return 2;
 }
 
@@ -345,8 +347,22 @@ export function solveNodal(
   // 1) node graph: wires + ideal shorts (incl. switch overrides & sensors)
   const uf = new Union();
   const ufTerms = termCountOfDev;
+  // breadboards only materialise holes that carry a wire — a full board has
+  //420 holes and pre-registering them all would explode the matrix size
+  const wiredHoles = new Set<string>();
+  for (const w of wires) {
+    wiredHoles.add(termKey(w.a.dev, w.a.term));
+    wiredHoles.add(termKey(w.b.dev, w.b.term));
+  }
+  const regTerms = (d: SolDevice): number[] => {
+    const n = ufTerms(d);
+    if (!isBreadboard(d.type)) return Array.from({ length: n }, (_, t) => t);
+    const out: number[] = [];
+    for (let t = 0; t < n; t++) if (wiredHoles.has(termKey(d.id, t))) out.push(t);
+    return out;
+  };
   for (const d of devices)
-    for (let t = 0; t < ufTerms(d); t++) uf.find(termKey(d.id, t));
+    for (const t of regTerms(d)) uf.find(termKey(d.id, t));
   for (const w of wires)
     uf.union(termKey(w.a.dev, w.a.term), termKey(w.b.dev, w.b.term));
   for (const d of devices)
@@ -354,6 +370,17 @@ export function solveNodal(
       uf.union(termKey(d.id, 0), termKey(d.id, 1));
   for (const d of devices)
     for (const [a, b] of extraPairs(d)) uf.union(termKey(d.id, a), termKey(d.id, b));
+  // breadboard: wired holes sharing a tie-strip / rail become one node
+  for (const d of devices) {
+    if (!isBreadboard(d.type)) continue;
+    const first = new Map<string, number>();
+    for (const t of regTerms(d)) {
+      const g = bbGroupOf(d.type, t);
+      const f = first.get(g);
+      if (f === undefined) first.set(g, t);
+      else uf.union(termKey(d.id, f), termKey(d.id, t));
+    }
+  }
 
   // 2) node indices — reference = ground node when present, else source term0
   const ground = devices.find((d) => d.type === "ground");
@@ -369,8 +396,7 @@ export function solveNodal(
   // final before the matrix is allocated — lazy registration corrupts indexing
   const termCountOf = termCountOfDev;
   for (const d of devices)
-    for (let t = 0; t < termCountOf(d); t++)
-      nodeCount(uf.find(termKey(d.id, t)));
+    for (const t of regTerms(d)) nodeCount(uf.find(termKey(d.id, t)));
 
   const n = indexOf.size;
   const srcCount = sources.length;
@@ -404,8 +430,12 @@ export function solveNodal(
 
   const idx = (dev: string, term: number) => nodeCount(uf.find(termKey(dev, term)));
   const vAt = (xv: number[], dev: string, term: number) => {
-    const i = idx(dev, term);
-    return i < 0 ? 0 : xv[i];
+    // safe read: never lazily assign an index for an unregistered node
+    // (breadboard holes that carry no wire are not in the matrix)
+    const root = uf.find(termKey(dev, term));
+    if (root === refKey) return 0;
+    const i = indexOf.get(root);
+    return i === undefined || i < 0 ? 0 : (xv[i] ?? 0);
   };
 
   const dtS = (opt.dtMs ?? 150) / 1000;

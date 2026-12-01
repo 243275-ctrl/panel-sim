@@ -88,6 +88,9 @@ export type DeviceType =
   | "ir-remote"
   | "seg7"
   | "lcd16x2"
+  | "breadboard-full"
+  | "breadboard-half"
+  | "breadboard-mini"
   | "diode"
   | "zener"
   | "cap-polar"
@@ -303,6 +306,9 @@ const PREFIX: Record<DeviceType, string> = {
   "ir-remote": "IR",
   seg7: "SD",
   "lcd16x2": "LCD",
+  "breadboard-full": "BB",
+  "breadboard-half": "BB",
+  "breadboard-mini": "BB",
   diode: "D",
   zener: "ZD",
   "cap-polar": "C",

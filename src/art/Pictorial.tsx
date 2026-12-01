@@ -1537,6 +1537,131 @@ function Body({
         </g>
       );
     }
+    case "breadboard-full":
+    case "breadboard-half":
+    case "breadboard-mini": {
+      const rows = type === "breadboard-full" ? 30 : 15;
+      const rails = type !== "breadboard-mini";
+      const pitch = 5.5;
+      const xAt = (r: number) => (r - (rows - 1) / 2) * pitch;
+      const half = ((rows - 1) * pitch) / 2 + 7;
+      const boardH = rails ? 44 : 30;
+      const hole = (x: number, y: number, k: string) => (
+        <circle key={k} cx={x} cy={y} r={1.7} fill="#3f454d" stroke="#a8a193" strokeWidth="0.6" />
+      );
+      return (
+        <g>
+          <g filter="url(#ps-sh)">
+            <rect
+              x={-half}
+              y={-boardH}
+              width={half * 2}
+              height={boardH * 2}
+              rx={3}
+              fill="#f2efe6"
+              stroke="#b9b2a3"
+              strokeWidth="1.6"
+            />
+            {/* centre channel — splits the a–e / f–j banks */}
+            <rect
+              x={-half + 4}
+              y={-2.4}
+              width={half * 2 - 8}
+              height={4.8}
+              fill="#ddd8cb"
+              stroke="#c5bfae"
+              strokeWidth="0.8"
+            />
+            {/* signal holes:5-hole strips across each row */}
+            {Array.from({ length: rows }, (_, r) => (
+              <g key={`r${r}`}>
+                {[0, 1, 2, 3, 4].map((c) => hole(xAt(r), -24.5 + c * pitch, `t${r}${c}`))}
+                {[0, 1, 2, 3, 4].map((c) => hole(xAt(r), 2.5 + c * pitch, `b${r}${c}`))}
+              </g>
+            ))}
+            {/* row numbers under the bottom bank */}
+            {Array.from({ length: rows }, (_, r) => (
+              <text
+                key={`n${r}`}
+                x={xAt(r)}
+                y={29.6}
+                fontSize="2.7"
+                textAnchor="middle"
+                fill="#7a7466"
+                fontFamily="monospace"
+              >
+                {r + 1}
+              </text>
+            ))}
+            {/* column letters at the left edge */}
+            {["a", "b", "c", "d", "e"].map((L, i) => (
+              <text
+                key={L}
+                x={-half + 2.4}
+                y={-23.4 + i * pitch + 1}
+                fontSize="2.6"
+                textAnchor="middle"
+                fill="#7a7466"
+                fontFamily="monospace"
+              >
+                {L}
+              </text>
+            ))}
+            {["f", "g", "h", "i", "j"].map((L, i) => (
+              <text
+                key={L}
+                x={-half + 2.4}
+                y={3.6 + i * pitch + 1}
+                fontSize="2.6"
+                textAnchor="middle"
+                fill="#7a7466"
+                fontFamily="monospace"
+              >
+                {L}
+              </text>
+            ))}
+            {rails && (
+              <g>
+                {/* power rails: red + (top inner / bottom outer), blue − */}
+                <line x1={-half + 3} y1={-33} x2={half - 3} y2={-33} stroke="#d84b4b" strokeWidth="2" opacity="0.9" />
+                <line x1={-half + 3} y1={-38.5} x2={half - 3} y2={-38.5} stroke="#4b6fd8" strokeWidth="2" opacity="0.9" />
+                <line x1={-half + 3} y1={38.5} x2={half - 3} y2={38.5} stroke="#d84b4b" strokeWidth="2" opacity="0.9" />
+                <line x1={-half + 3} y1={33} x2={half - 3} y2={33} stroke="#4b6fd8" strokeWidth="2" opacity="0.9" />
+                {Array.from({ length: rows }, (_, r) => (
+                  <g key={`rr${r}`}>
+                    {hole(xAt(r), -33, `p${r}`)}
+                    {hole(xAt(r), -38.5, `m${r}`)}
+                    {hole(xAt(r), 38.5, `q${r}`)}
+                    {hole(xAt(r), 33, `s${r}`)}
+                  </g>
+                ))}
+                {/* rail key brackets (also the wire-tab contract marks) */}
+                <rect x={-30} y={-42.5} width={7} height={2.6} rx={1.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.7" />
+                <rect x={20} y={-42.5} width={10} height={2.6} rx={1.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.7" />
+                <text x={-half + 6} y={-30.6} fontSize="3.4" fill="#d84b4b" fontWeight="bold">+</text>
+                <text x={-half + 6} y={-41} fontSize="3.4" fill="#4b6fd8" fontWeight="bold">−</text>
+              </g>
+            )}
+            {!rails && (
+              <g>
+                <rect x={-30} y={-boardH + 1.5} width={7} height={2.4} rx={1.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.7" />
+                <rect x={20} y={-boardH + 1.5} width={10} height={2.4} rx={1.2} fill="url(#ps-metal)" stroke={C.dark} strokeWidth="0.7" />
+              </g>
+            )}
+          </g>
+          <text
+            x={half - 4}
+            y={-boardH + 4.6}
+            fontSize="3.4"
+            textAnchor="end"
+            fill="#8a8478"
+            fontFamily="monospace"
+          >
+            {rows === 30 ? "830-pt" : rails ? "400-pt" : "170-pt"}
+          </text>
+        </g>
+      );
+    }
     case "inductor":
       return (
         <g>

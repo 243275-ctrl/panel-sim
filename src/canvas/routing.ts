@@ -4,6 +4,7 @@
  * No React, no store, no three.js: unit-testable in isolation.
  */
 import { termCount } from "../data/library";
+import { bbFootprint, bbHolePos, isBreadboard } from "../data/breadboard";
 
 export interface Pt {
   x: number;
@@ -31,7 +32,12 @@ export function terminalPos(d: PosDevice, term: number): Pt {
   const count = termCount(d.type);
   let dx: number;
   let dy: number;
-  if (term <= 1) {
+  if (isBreadboard(d.type)) {
+    // holes live inside the body — position comes from the §5 grid
+    const h = bbHolePos(d.type, term);
+    dx = h.x;
+    dy = h.y;
+  } else if (term <= 1) {
     dx = term === 0 ? -TERM_DX : TERM_DX;
     dy = 0;
   } else {
@@ -72,7 +78,11 @@ export function wirePath(pa: Pt, pb: Pt, bends?: Pt[]): string {
  * while terminals sit at ±30/±31 — so terminals stay OUTSIDE the rect and a
  * wire leaving its own terminal never "hits" its own device.
  */
-export function deviceRect(d: { x: number; y: number }): Rect {
+export function deviceRect(d: { x: number; y: number; type?: string }): Rect {
+  if (d.type && isBreadboard(d.type)) {
+    const fp = bbFootprint(d.type);
+    return { x: d.x - fp.w, y: d.y - fp.h, w: fp.w * 2, h: fp.h * 2 };
+  }
   return { x: d.x - 26, y: d.y - 28, w: 52, h: 56 };
 }
 
