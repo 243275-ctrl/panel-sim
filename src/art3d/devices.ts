@@ -18,6 +18,10 @@ import {
   PLASTIC_DARK,
   PLASTIC_GREY,
   PLASTIC_TECH,
+  PLASTIC_WHITE,
+  PCB_BLUE,
+  PCB_GREEN,
+  RUBBER,
   STEEL,
   dinClip,
   freshMat,
@@ -214,22 +218,36 @@ const models: Record<string, Model> = {
     g.add(stud(sx * 30, 0));
   },
 
-  // ---- feed-through terminal block: orange body, screws, metal divider ----
+  // ---- two-pole DIN feed-through terminal block: barriers, clamps, IDs ----
   "terminal-block": (g, _d, sx) => {
-    g.add(roundedBox(50, 16, 14, 2, mat("#e07b39", { rough: 0.55 })));
-    const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(2, 16, 14.6),
-      mat("#b8621f", { rough: 0.6 }),
-    );
+    // two separately moulded insulated sections (the two electrical terminals)
+    for (const x of [-12.5, 12.5]) {
+      const section = roundedBox(24, 18, 14, 1.4, mat(x < 0 ? "#e07b39" : "#d87534", { rough: 0.52 }));
+      section.position.x = x;
+      g.add(section);
+      // top-facing wire-entry bore and recessed metal clamp
+      const bore = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.9, 18), mat("#24272b", { rough: 0.82 }));
+      bore.position.set(x, -5.3, 7.5);
+      g.add(bore);
+      const clamp = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 1.2, 4), BRASS());
+      clamp.position.set(x, 0, 7.8);
+      g.add(clamp);
+      g.add(screwPhillips(x, 0, 8.7, 2.2));
+      const id = labelPlane(x < 0 ? "1" : "2", 4.5, 3.5, { fg: "#fff1de", size: 24 });
+      id.position.set(x, 5.5, 7.4);
+      g.add(id);
+      const wireMark = labelPlane("1", 3.5, 3, { fg: "#292521", size: 22 });
+      wireMark.position.set(x, -5.3, 8.05);
+      g.add(wireMark);
+    }
+    // central insulating barrier and DIN rail clip
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(2.2, 18, 14.8), mat("#b8621f", { rough: 0.6 }));
     g.add(wall);
-    const rail = new THREE.Mesh(
-      new THREE.BoxGeometry(46, 3.4, 1.2),
-      DARK_METAL(),
-    );
-    rail.position.set(0, -5, 7.9); // body front (7) + bevel
+    g.add(dinClip(0, 0, -8));
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(45, 2.4, 1.2), DARK_METAL());
+    rail.position.set(0, 9.2, -4.8);
     g.add(rail);
-    g.add(screw(sx * -12, 0, 7.7, 3));
-    g.add(screw(sx * 12, 0, 7.7, 3));
+    // wire connections remain at the established ±30 terminal coordinates
     g.add(pinX(sx * -25, sx * -30, 0, 0, 1.6, METAL()));
     g.add(pinX(sx * 25, sx * 30, 0, 0, 1.6, METAL()));
     g.add(stud(sx * -30, 0));
@@ -635,7 +653,21 @@ const models: Record<string, Model> = {
   ultrasonic: (g, _d, sx) => {
     g.add(pinX(sx * -30, sx * -19, 0, 0, 1.1, METAL()));
     g.add(pinX(sx * 19, sx * 30, 0, 0, 1.1, METAL()));
-    g.add(roundedBox(38, 20, 3, 1.6, mat("#1a5f7a", { rough: 0.65 })));
+    g.add(roundedBox(38, 20, 3, 1.6, PCB_BLUE()));
+    // solder mask traces and the compact timing/driver electronics
+    for (const [tx, ty, w, h] of [[-14, 6, 8, 0.65], [14, 6, 8, 0.65], [-15, -7, 7, 0.55], [15, -7, 7, 0.55]] as const) {
+      const trace = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.25), mat("#d5a64b", { metal: 0.72, rough: 0.38 }));
+      trace.position.set(tx, ty, 1.75);
+      g.add(trace);
+    }
+    const ic = roundedBox(7, 5, 1.5, 0.5, PLASTIC_BLACK());
+    ic.position.set(0, 7, 2.05);
+    g.add(ic);
+    for (const [cx, cy] of [[-13, 8], [13, 8], [-15, -7], [15, -7]] as const) {
+      const part = roundedBox(3, 2, 1.5, 0.35, mat("#d8d5c8", { rough: 0.55 }));
+      part.position.set(cx, cy, 2.05);
+      g.add(part);
+    }
     for (const tx of [-9, 9]) {
       const mesh = new THREE.Mesh(
         new THREE.CylinderGeometry(6, 6, 2.4, 22),
@@ -652,24 +684,33 @@ const models: Record<string, Model> = {
       inner.position.set(tx, 0, 4);
       g.add(inner);
     }
-    const tag = labelPlane("HC-SR04", 20, 4, { fg: "#cfd4da", size: 26 });
-    tag.position.set(0, 7.4, 1.7);
+    const tag = labelPlane("HC-SR04", 16, 3.4, { fg: "#e6edf2", size: 24 });
+    tag.position.set(0, 9.2, 2.2);
     g.add(tag);
   },
 
   pir: (g, _d, sx) => {
     g.add(pinX(sx * -30, sx * -13, 0, 0, 1.1, METAL()));
     g.add(pinX(sx * 13, sx * 30, 0, 0, 1.1, METAL()));
-    g.add(roundedBox(26, 12, 7, 2, mat("#e8e6e1", { rough: 0.75 })));
+    g.add(roundedBox(30, 18, 7, 2.4, PLASTIC_WHITE()));
+    const domeMat = new THREE.MeshPhysicalMaterial({ color: "#f7f4ec", roughness: 0.28, transmission: 0.16, thickness: 0.7, clearcoat: 0.5 });
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(8.6, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-      mat("#f4f2ee", { rough: 0.55 }),
+      new THREE.SphereGeometry(8.6, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+      domeMat,
     );
     dome.scale.y = 0.85;
     dome.position.z = 3.6;
     g.add(dome);
-    const tag = labelPlane("PIR", 8, 3.6, { fg: "#5b6470", size: 26 });
-    tag.position.set(0, -4.6, 3.7);
+    // concentric Fresnel ridges follow the dome's optical surface
+    for (const [radius, z] of [[7.3, 5.8], [6.2, 7.1], [4.8, 8.5], [3.1, 9.7]] as const) {
+      const ridge = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.22, 5, 40), mat("#ffffff", { rough: 0.28 }));
+      ridge.position.z = z;
+      g.add(ridge);
+    }
+    g.add(screwPhillips(sx * -10, 6.2, 3.8, 1.7));
+    g.add(screwPhillips(sx * 10, 6.2, 3.8, 1.7));
+    const tag = labelPlane("PIR · 12V", 12, 3.8, { fg: "#5b6470", size: 24 });
+    tag.position.set(0, -6.4, 3.75);
     g.add(tag);
   },
 
@@ -957,7 +998,29 @@ const models: Record<string, Model> = {
     const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 14, 10), METAL());
     top.position.set(0, -24, 1);
     g.add(top);
-    g.add(roundedBox(24, 26, 9, 2, mat("#1f2d5a", { rough: 0.6 })));
+    // servo's moulded case and integrated mounting ears
+    g.add(roundedBox(25, 27, 10, 2, mat("#263b70", { rough: 0.54 })));
+    for (const ex of [-17, 17]) {
+      const ear = roundedBox(12, 9, 7, 1.8, mat("#263b70", { rough: 0.54 }));
+      ear.position.set(ex, 2, 0);
+      g.add(ear);
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.9, 16), RUBBER());
+      hole.position.set(ex, 2, 3.9);
+      g.add(hole);
+      g.add(screwPhillips(ex, 2, 4.6, 1.55));
+    }
+    // case seam and rear three-conductor plug
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(23, 0.8, 0.45), mat("#111c35", { rough: 0.7 }));
+    seam.position.set(0, 8.4, 5.05);
+    g.add(seam);
+    const plug = roundedBox(11, 5, 4, 0.8, PLASTIC_BLACK());
+    plug.position.set(0, 15, -1.5);
+    g.add(plug);
+    for (const cx of [-3, 0, 3]) {
+      const contact = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 3, 8), BRASS());
+      contact.position.set(cx, 15, 2);
+      g.add(contact);
+    }
     const spline = new THREE.Mesh(
       new THREE.CylinderGeometry(3.4, 3.4, 3, 16),
       mat("#c6ccd4", { metal: 0.3, rough: 0.4 }),
@@ -981,6 +1044,9 @@ const models: Record<string, Model> = {
     const led = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), ledMat);
     led.position.set(8, 9, 4.7);
     g.add(led);
+    const id = labelPlane("SERVO · 9g", 13, 3.5, { fg: "#e4eaf5", size: 23 });
+    id.position.set(0, 11, 5.2);
+    g.add(id);
     const tag = labelPlane(`${Math.round(d.params.angle ?? 90)}°`, 9, 4, { fg: "#9fb4e8", size: 30 });
     tag.position.set(-5, 8.4, 4.7);
     g.add(tag);
@@ -1078,7 +1144,15 @@ const models: Record<string, Model> = {
   },
 
   seg7: (g, d, sx) => {
-    g.add(roundedBox(26, 36, 7, 2, mat("#17191d", { rough: 0.6 })));
+    const pcb = roundedBox(34, 44, 2, 1.4, PCB_GREEN());
+    pcb.position.z = -4.5;
+    g.add(pcb);
+    for (const [hx, hy] of [[-14, -19], [14, -19], [-14, 19], [14, 19]] as const) {
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.7, 14), mat("#141719", { rough: 0.85 }));
+      hole.position.set(hx, hy, -3.1);
+      g.add(hole);
+    }
+    g.add(roundedBox(26, 36, 7, 2, mat("#17191d", { rough: 0.58 })));
     const front = 3.7;
     // segment bars: a b c d e f g + dp (channel index)
     const bars: [number, number, number, number][] = [
