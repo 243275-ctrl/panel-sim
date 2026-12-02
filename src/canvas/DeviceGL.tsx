@@ -7,6 +7,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { buildDeviceGroup, disposeModel, type GlDevice } from "../art3d";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 export type { GlDevice };
 
@@ -78,7 +79,11 @@ export function DeviceGL({ devices, view }: Props) {
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 900, 1100);
     camera.position.z = 1000;
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    // professional PBR environment — real reflections on metals/plastics
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
     const key = new THREE.DirectionalLight(0xffffff, 1.3);
     key.position.set(140, -220, 420);
     scene.add(key);

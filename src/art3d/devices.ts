@@ -9,16 +9,30 @@ import { BB_PITCH, bbRails, bbRows } from "../data/breadboard";
 import { pinLocal } from "../data/pins";
 import * as THREE from "three";
 import {
+  BRASS,
+  CHROME,
+  COPPER,
   DARK_METAL,
   METAL,
+  PLASTIC_BLACK,
+  PLASTIC_DARK,
+  PLASTIC_GREY,
+  PLASTIC_TECH,
+  STEEL,
+  dinClip,
   freshMat,
+  heatSink,
+  knurl,
   labelPlane,
   mat,
   pinX,
   pinZ,
   roundedBox,
   screw,
+  screwPhillips,
   stud,
+  termPort,
+  vents,
 } from "./factories";
 
 export interface GlDevice {
@@ -1220,6 +1234,403 @@ const models: Record<string, Model> = {
   "breadboard-full": (g, d) => bbModel(g, d.type, 30, true),
   "breadboard-half": (g, d) => bbModel(g, d.type, 15, true),
   "breadboard-mini": (g, d) => bbModel(g, d.type, 15, false),
+
+  // =====================================================================
+  // P7 professional redesign — industrial control gear (Delta/TIA class)
+  // Every terminal lands exactly on terminalPos (±30,0 · rows y=±31).
+  // =====================================================================
+
+  // ---- compact PLC (Delta DVP-40ES2 class): housing, LED column, ----
+  // ---- terminal strips top/bottom, side power studs, DIN foot     ----
+  plc: (g, d, sx) => {
+    const body = roundedBox(56, 56, 15, 2.5, PLASTIC_GREY());
+    g.add(body);
+    const front = 8.2; // d/2 + bevel
+    // parting line between the two housing halves
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(54, 0.9, 0.5), mat("#7d848c", { rough: 0.6 }));
+    seam.position.set(0, 15, front + 0.1);
+    g.add(seam);
+    // front identification plate
+    const plate = labelPlane("DVP-40ES2\nPROGRAMMABLE CONTROLLER", 40, 12, {
+      bg: "#eceff2",
+      fg: "#14171c",
+      size: 34,
+    });
+    plate.position.set(0, -12, front + 0.2);
+    g.add(plate);
+    // status LED column
+    const runOn = d.energized;
+    const runMat = freshMat(runOn ? "#2fd08a" : "#0d3a24", {
+      rough: 0.3,
+      emissive: runOn ? "#3af0a0" : "#000000",
+    });
+    runMat.emissiveIntensity = runOn ? 1.4 : 0;
+    const run = pinZ(-21, -2, front, front + 1.5, 1.8, runMat);
+    g.add(run);
+    const pwrMat = freshMat("#2fd08a", { rough: 0.3, emissive: "#3af0a0" });
+    pwrMat.emissiveIntensity = 1.1;
+    g.add(pinZ(-21, 4, front, front + 1.5, 1.8, pwrMat));
+    const errMat = freshMat(d.lit ? "#e2483c" : "#4a1512", {
+      rough: 0.3,
+      emissive: d.lit ? "#ff5a4c" : "#000000",
+    });
+    errMat.emissiveIntensity = d.lit ? 1.2 : 0;
+    g.add(pinZ(-21, 10, front, front + 1.5, 1.8, errMat));
+    for (const [lx, ly, on] of [
+      [-14, -2, false],
+      [-14, 4, runOn],
+      [-14, 10, false],
+      [-8, -2, false],
+      [-8, 4, runOn],
+      [-8, 10, false],
+    ] as const) {
+      const m = freshMat(on ? "#2fd08a" : "#123524", {
+        rough: 0.3,
+        emissive: on ? "#3af0a0" : "#000000",
+      });
+      m.emissiveIntensity = on ? 1 : 0;
+      g.add(pinZ(lx, ly, front, front + 1.2, 1.2, m));
+    }
+    // RS-232 service port
+    const port = new THREE.Mesh(new THREE.BoxGeometry(14, 6, 1.6), mat("#0e1013", { rough: 0.8 }));
+    port.position.set(16, 12, front + 0.4);
+    g.add(port);
+    const portTag = labelPlane("RS-232", 12, 3.4, { fg: "#8b929b", size: 26 });
+    portTag.position.set(16, 17.4, front + 0.3);
+    g.add(portTag);
+    // ventilation on the upper face
+    g.add(vents(16, -20, front + 0.1, 20, 7, 3));
+    // top terminal strip: I0.0–I0.3 at y=-31 (x=-18,-6,6,18)
+    const stripT = roundedBox(52, 9, 12, 1.4, PLASTIC_DARK());
+    stripT.position.set(0, -30.6, 0.4);
+    g.add(stripT);
+    for (const [i, x] of [-18, -6, 6, 18].entries()) {
+      g.add(termPort(x, -31, 6.4, `I0.${i}`));
+    }
+    // bottom terminal strip: Q0.0–Q0.3
+    const stripB = roundedBox(52, 9, 12, 1.4, PLASTIC_DARK());
+    stripB.position.set(0, 30.6, 0.4);
+    g.add(stripB);
+    for (const [i, x] of [-18, -6, 6, 18].entries()) {
+      g.add(termPort(x, 31, 6.4, `Q0.${i}`, -5.4));
+    }
+    // side power studs L+ / M (t0, t1)
+    g.add(pinX(sx * -26, sx * -30, 0, 0, 1.7, METAL()));
+    g.add(pinX(sx * 26, sx * 30, 0, 0, 1.7, METAL()));
+    g.add(stud(sx * -30, 0));
+    g.add(stud(sx * 30, 0));
+    const lTag = labelPlane("L+", 7, 4, { fg: "#e8eaed", size: 30 });
+    lTag.position.set(sx * -22, -6, front + 0.2);
+    g.add(lTag);
+    const mTag = labelPlane("M", 7, 4, { fg: "#e8eaed", size: 30 });
+    mTag.position.set(sx * 22, -6, front + 0.2);
+    g.add(mTag);
+    // DIN-rail foot on the back
+    g.add(dinClip(0, 18, -8.4));
+    g.add(dinClip(0, -18, -8.4));
+  },
+
+  // ---- frequency inverter: keypad, display, vents, heat-sink fins ----
+  vfd: (g, d, sx) => {
+    g.add(roundedBox(54, 56, 16, 3, PLASTIC_TECH()));
+    const front = 8.7;
+    // upper dark keypad panel
+    const panel = roundedBox(44, 34, 2.2, 2, PLASTIC_BLACK());
+    panel.position.set(0, -6, front - 0.6);
+    g.add(panel);
+    // digital frequency display
+    const dispBezel = roundedBox(34, 13, 1.6, 1.4, mat("#07130d", { rough: 0.7 }));
+    dispBezel.position.set(0, -14, front + 0.9);
+    g.add(dispBezel);
+    const disp = labelPlane("50.0 Hz", 30, 9, { bg: "#0b2a1c", fg: "#7dffb0", size: 44 });
+    disp.position.set(0, -14, front + 2.5);
+    g.add(disp);
+    // keypad buttons
+    const btn = (x: number, y: number, color: string, emissive?: string) => {
+      const m = freshMat(color, { rough: 0.45, emissive: emissive ?? "#000000" });
+      if (emissive) m.emissiveIntensity = 0.7;
+      const b = roundedBox(11, 7, 2.4, 1.6, m);
+      b.position.set(x, y, front + 0.4);
+      g.add(b);
+    };
+    btn(-15, 0, d.energized ? "#1f9d55" : "#17472c", d.energized ? "#2fd08a" : undefined);
+    btn(0, 0, "#b3352c");
+    btn(15, 0, "#3a3f46");
+    btn(-15, 9, "#3a3f46");
+    btn(0, 9, "#3a3f46");
+    btn(15, 9, "#3a3f46");
+    // printed key legends, on the key faces
+    for (const [tx, ty, txt] of [
+      [-15, 0, "RUN"],
+      [0, 0, "STOP"],
+      [15, 0, "MODE"],
+      [-15, 9, "▲"],
+      [0, 9, "▼"],
+      [15, 9, "ENT"],
+    ] as const) {
+      const key = labelPlane(txt, 9, 4.4, { fg: "#e8eaed", size: 28 });
+      key.position.set(tx, ty, front + 2.4);
+      g.add(key);
+    }
+    // model identification
+    const idTag = labelPlane("VFD-M · 0.4 kW", 26, 5, { fg: "#22252a", size: 28 });
+    idTag.position.set(9, 23, front + 0.2);
+    g.add(idTag);
+    // ventilation slots (bottom-left, clear of the id tag)
+    g.add(vents(-15, 23, front + 0.1, 12, 5, 3));
+    // heat-sink fin block below the housing (behind the terminal strip)
+    const hs = heatSink(46, 10, 7, 9, STEEL());
+    hs.position.set(0, 33, -4);
+    hs.rotation.x = Math.PI / 2 + Math.PI; // fins point back/down
+    g.add(hs);
+    // terminal strips: L,N top (y=-31) · DI1,COM bottom (y=+31)
+    const stripT = roundedBox(44, 9, 12, 1.4, PLASTIC_DARK());
+    stripT.position.set(0, -30.6, 0.4);
+    g.add(stripT);
+    g.add(termPort(-18, -31, 6.4, "L"));
+    g.add(termPort(18, -31, 6.4, "N"));
+    const stripB = roundedBox(44, 9, 12, 1.4, PLASTIC_DARK());
+    stripB.position.set(0, 30.6, 0.4);
+    g.add(stripB);
+    g.add(termPort(-18, 31, 6.4, "DI1", -5.4));
+    g.add(termPort(18, 31, 6.4, "COM", -5.4));
+    // motor output studs U / W (t0, t1)
+    g.add(pinX(sx * -25, sx * -30, 0, 0, 1.7, METAL()));
+    g.add(pinX(sx * 25, sx * 30, 0, 0, 1.7, METAL()));
+    g.add(stud(sx * -30, 0));
+    g.add(stud(sx * 30, 0));
+    const uTag = labelPlane("U", 7, 4, { fg: "#e8eaed", size: 30 });
+    uTag.position.set(sx * -22, -6.5, front + 0.2);
+    g.add(uTag);
+    const wTag = labelPlane("W", 7, 4, { fg: "#e8eaed", size: 30 });
+    wTag.position.set(sx * 22, -6.5, front + 0.2);
+    g.add(wTag);
+    g.add(dinClip(0, 24, -8.9));
+  },
+
+  // ---- industrial control relay in plug-in socket: clear cover, ----
+  // ---- visible coil + contacts, screw terminal base             ----
+  relay: (g, d, sx) => {
+    // socket base
+    g.add(roundedBox(40, 44, 11, 2, PLASTIC_DARK()));
+    const front = 6.2;
+    // socket screw terminals at the exact wire coords (±30, 0)
+    g.add(pinX(sx * -19, sx * -30, 0, 0, 1.7, METAL()));
+    g.add(pinX(sx * 19, sx * 30, 0, 0, 1.7, METAL()));
+    g.add(stud(sx * -30, 0));
+    g.add(stud(sx * 30, 0));
+    // A1 / A2 markings on the base
+    const a1 = labelPlane("A1", 8, 4.6, { fg: "#e8eaed", size: 30 });
+    a1.position.set(sx * -14, -14, front + 0.2);
+    g.add(a1);
+    const a2 = labelPlane("A2", 8, 4.6, { fg: "#e8eaed", size: 30 });
+    a2.position.set(sx * 14, -14, front + 0.2);
+    g.add(a2);
+    const baseTag = labelPlane("SOCKET", 18, 4, { fg: "#9aa2ab", size: 26 });
+    baseTag.position.set(0, 17, front + 0.2);
+    g.add(baseTag);
+    // clear relay cover with internals
+    const coverMat = new THREE.MeshStandardMaterial({
+      color: "#dbe6ee",
+      transparent: true,
+      opacity: 0.3,
+      roughness: 0.1,
+      metalness: 0,
+      side: THREE.DoubleSide,
+    });
+    const cover = roundedBox(30, 32, 15, 1.5, coverMat);
+    cover.position.set(0, -2, front + 6.4);
+    g.add(cover);
+    // copper coil (horizontal cylinder) + laminated core
+    const coil = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.4, 16, 20), COPPER());
+    coil.rotation.z = Math.PI / 2;
+    coil.position.set(0, 2, front + 6);
+    g.add(coil);
+    for (const cx of [-6, -3, 0, 3, 6]) {
+      const rib = new THREE.Mesh(new THREE.CylinderGeometry(5.7, 5.7, 0.8, 20), mat("#8a4a1c", { metal: 0.7, rough: 0.5 }));
+      rib.rotation.z = Math.PI / 2;
+      rib.position.set(cx, 2, front + 6);
+      g.add(rib);
+    }
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 20, 14), STEEL());
+    core.rotation.z = Math.PI / 2;
+    core.position.set(0, 2, front + 6);
+    g.add(core);
+    // armature + contact stack
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(18, 3, 1.4), STEEL());
+    arm.position.set(0, -7, front + 6);
+    g.add(arm);
+    for (const [cx, cy] of [[-6, -11], [0, -11], [6, -11]] as const) {
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 7, 0.9), BRASS());
+      leaf.position.set(cx, cy, front + 6);
+      g.add(leaf);
+    }
+    // relay face label on the cover
+    const face = labelPlane("RELAY\n24VDC · 8A", 24, 10, {
+      bg: "#f2f4f6",
+      fg: "#14171c",
+      size: 36,
+    });
+    face.position.set(0, -8, front + 15.1);
+    g.add(face);
+    // coil energised indicator LED
+    const ledMat = freshMat(d.energized ? "#e2483c" : "#4a1512", {
+      rough: 0.3,
+      emissive: d.energized ? "#ff5a4c" : "#000000",
+    });
+    ledMat.emissiveIntensity = d.energized ? 1.3 : 0;
+    g.add(pinZ(sx * 12, 13, front + 1, front + 2.6, 1.6, ledMat));
+  },
+
+  // ---- control transformer: laminated EI core, copper winding, ----
+  // ---- mounting feet, H1/H2 screw terminals                    ----
+  "transformer-1p": (g, _d, sx) => {
+    // laminated core frame (three legs + yokes with lamination stripes)
+    const coreMat = STEEL();
+    for (const dz of [-3, -1.5, 0, 1.5, 3]) {
+      const shade = mat(dz % 3 === 0 ? "#9aa2ab" : "#848c94", { metal: 0.88, rough: 0.4 });
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(8, 36, 3.4), dz === 0 ? coreMat : shade);
+      legL.position.set(-15, 0, dz);
+      g.add(legL);
+      const legR = legL.clone();
+      legR.position.x = 15;
+      g.add(legR);
+      const yokeT = new THREE.Mesh(new THREE.BoxGeometry(38, 7, 3.4), dz === 0 ? coreMat : shade);
+      yokeT.position.set(0, -14.5, dz);
+      g.add(yokeT);
+      const yokeB = yokeT.clone();
+      yokeB.position.y = 14.5;
+      g.add(yokeB);
+    }
+    // bobbin + copper winding between the legs
+    const bobbin = roundedBox(13, 17, 7.5, 1.6, mat("#3a2a1c", { rough: 0.7 }));
+    bobbin.position.set(0, 0, 0);
+    g.add(bobbin);
+    const windingMat = mat("#d38a4b", { metal: 0.68, rough: 0.34 });
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(19, 24, 11.6), windingMat);
+    g.add(wind);
+    // individually visible copper turns across the viewer-facing winding face
+    for (const wx of [-6, -3, 0, 3, 6]) {
+      const turn = new THREE.Mesh(new THREE.BoxGeometry(1.25, 21, 0.9), mat("#e2a064", { metal: 0.62, rough: 0.32 }));
+      turn.position.set(wx, 0, 6.35);
+      g.add(turn);
+    }
+    // insulating separators between the winding layers
+    for (const wy of [-8, -4, 0, 4, 8]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(17.8, 1.1, 12.2), mat("#734522", { metal: 0.46, rough: 0.54 }));
+      rib.position.set(0, wy, 0);
+      g.add(rib);
+    }
+    // mounting feet with holes
+    for (const fx of [-19, 19]) {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(14, 8, 12), coreMat);
+      foot.position.set(fx, 21, -1);
+      g.add(foot);
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 13, 12), mat("#0c0d0f", { rough: 0.85 }));
+      hole.position.set(fx, 21, -1);
+      g.add(hole);
+    }
+    // H1 / H2 screw terminals at the exact wire coords (±30, 0)
+    g.add(pinX(sx * -22, sx * -30, 0, 0, 1.7, METAL()));
+    g.add(pinX(sx * 22, sx * 30, 0, 0, 1.7, METAL()));
+    g.add(stud(sx * -30, 0));
+    g.add(stud(sx * 30, 0));
+    const h1 = labelPlane("H1", 9, 5, { bg: "#eee8dc", fg: "#29251f", size: 30 });
+    h1.position.set(sx * -15, -7, 6.8);
+    g.add(h1);
+    const h2 = labelPlane("H2", 9, 5, { bg: "#eee8dc", fg: "#29251f", size: 30 });
+    h2.position.set(sx * 15, -7, 6.8);
+    g.add(h2);
+    const rating = labelPlane("PRI 230V · SEC 24V · 60VA", 34, 5.5, { bg: "#eee8dc", fg: "#22252a", size: 28 });
+    rating.position.set(0, 11, 7.7);
+    g.add(rating);
+  },
+
+  // ---- industrial rotary selector: chrome bezel, knurled knob, ----
+  // ---- position markings, contact block behind                ----
+  selector: (g, _d, sx) => {
+    // contact block behind the plate
+    g.add(roundedBox(26, 30, 12, 2, PLASTIC_DARK()));
+    // front plate
+    const plate = roundedBox(42, 42, 7, 3.5, PLASTIC_GREY());
+    plate.position.z = 5;
+    g.add(plate);
+    const plateFace = labelPlane("HAND    OFF    AUTO", 34, 5, { fg: "#22252a", size: 28 });
+    plateFace.position.set(0, 13, 9.6);
+    g.add(plateFace);
+    const markTop = labelPlane("1", 6, 5, { fg: "#22252a", size: 34 });
+    markTop.position.set(0, -14, 9.6);
+    g.add(markTop);
+    // chrome bezel ring
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(12.5, 1.7, 12, 40), CHROME());
+    ring.position.set(0, -2, 9.2);
+    g.add(ring);
+    // knurled knob with pointer
+    const knob = knurl(9.5, 7, 22, PLASTIC_BLACK());
+    knob.rotation.x = Math.PI / 2;
+    knob.position.set(0, -2, 11.5);
+    g.add(knob);
+    const pointer = new THREE.Mesh(new THREE.BoxGeometry(2.4, 13, 1.6), mat("#e8eaed", { rough: 0.4 }));
+    pointer.position.set(0, -8, 14.6);
+    g.add(pointer);
+    g.add(screwPhillips(0, -2, 15, 2.4));
+    // screws on the plate corners
+    g.add(screwPhillips(sx * -16, 17, 8.9, 2.2));
+    g.add(screwPhillips(sx * 16, 17, 8.9, 2.2));
+    // contact terminals at the exact wire coords (±30, 0)
+    g.add(pinX(sx * -12, sx * -30, 0, 0, 1.7, METAL()));
+    g.add(pinX(sx * 12, sx * 30, 0, 0, 1.7, METAL()));
+    g.add(stud(sx * -30, 0));
+    g.add(stud(sx * 30, 0));
+  },
+
+  // ---- panel potentiometer: metal can, hex nut, knurled shaft ----
+  potentiometer: (g, _d, sx) => {
+    // rear can
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 10, 26), STEEL());
+    can.rotation.x = Math.PI / 2;
+    can.position.z = -2;
+    g.add(can);
+    // front bushing + hex mounting nut + washer
+    const bush = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, 5, 22), STEEL());
+    bush.rotation.x = Math.PI / 2;
+    bush.position.z = 4.5;
+    g.add(bush);
+    const washer = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, 1.2, 26), CHROME());
+    washer.rotation.x = Math.PI / 2;
+    washer.position.z = 7.2;
+    g.add(washer);
+    const nut = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 7.6, 2.6, 6), CHROME());
+    nut.rotation.x = Math.PI / 2;
+    nut.position.z = 8.8;
+    g.add(nut);
+    // knurled shaft knob
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 7, 16), CHROME());
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = 13;
+    g.add(shaft);
+    const grip = knurl(5.6, 6.5, 20, PLASTIC_BLACK());
+    grip.rotation.x = Math.PI / 2;
+    grip.position.z = 17.5;
+    g.add(grip);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 1, 22), mat("#3a3f46", { rough: 0.5 }));
+    cap.rotation.x = Math.PI / 2;
+    cap.position.z = 21.2;
+    g.add(cap);
+    const tag = labelPlane("10kΩ", 10, 3.6, { fg: "#22252a", size: 30 });
+    tag.position.set(0, -9.6, 3.4);
+    g.add(tag);
+    // solder lugs → leads to the exact wire coords (±30, 0)
+    for (const sgn of [-1, 1]) {
+      const lug = new THREE.Mesh(new THREE.BoxGeometry(5, 3.4, 1.4), BRASS());
+      lug.position.set(sgn * 11, 8, -2);
+      g.add(lug);
+    }
+    g.add(pinX(sx * -11, sx * -30, 4, 0, 1.4, METAL()));
+    g.add(pinX(sx * 11, sx * 30, 4, 0, 1.4, METAL()));
+    g.add(stud(sx * -30, 0));
+    g.add(stud(sx * 30, 0));
+  },
 };
 
 export const MODELED_TYPES = Object.keys(models);

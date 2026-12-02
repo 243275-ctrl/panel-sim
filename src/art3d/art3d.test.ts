@@ -77,11 +77,15 @@ describe("art3d models (§14)", () => {
       "or-gate",
       "photodiode",
       "pir",
+      "plc",
       "potato",
+      "potentiometer",
+      "relay",
       "resistor",
       "rgb-led",
       "schmitt",
       "seg7",
+      "selector",
       "servo",
       "shift-reg",
       "slide-switch",
@@ -91,13 +95,16 @@ describe("art3d models (§14)", () => {
       "tilt-switch",
       "tilt-switch-2",
       "tmp36",
+      "transformer-1p",
       "ultrasonic",
       "usb-a",
+      "vfd",
       "xor-gate",
       "zener"
     ]);
     expect(hasModel3d("resistor")).toBe(true);
-    expect(hasModel3d("plc")).toBe(false);
+    expect(hasModel3d("plc")).toBe(true);
+    expect(hasModel3d("multimeter")).toBe(false);
   });
 
   it("model geometry is finite and non-degenerate for every type × transform", () => {
