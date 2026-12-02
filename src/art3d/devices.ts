@@ -502,15 +502,25 @@ const models: Record<string, Model> = {
     );
     groove.position.set(0, 0, 3.8);
     g.add(groove);
-    const knob = new THREE.Mesh(
-      new THREE.BoxGeometry(7, 9, 2.6),
-      mat("#c6ccd4", { metal: 0.3, rough: 0.4 }),
-    );
-    knob.position.set(sx * -5, 0, 4.6);
+    // bright stainless actuator track, detents and raised slider cap
+    const bezel = roundedBox(19, 5.4, 0.8, 1.1, CHROME());
+    bezel.position.set(0, 0, 4.2);
+    g.add(bezel);
+    for (const px of [-6, 0, 6]) {
+      const detent = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.2, 0.35), mat("#545b64", { rough: 0.65 }));
+      detent.position.set(px, 0, 4.75);
+      g.add(detent);
+    }
+    const knob = roundedBox(7, 9, 3.4, 1.6, CHROME());
+    knob.position.set(sx * -5, 0, 5.2);
     g.add(knob);
-    const tag = labelPlane("SLIDE", 12, 3.4, { fg: "#9aa2ab", size: 24 });
-    tag.position.set(0, -5.4, 3.7);
-    g.add(tag);
+    const index = new THREE.Mesh(new THREE.BoxGeometry(1, 4.2, 0.45), mat("#4d5560", { rough: 0.65 }));
+    index.position.set(sx * -5, 0, 7.05);
+    g.add(index);
+    for (const px of [-10, 10]) g.add(screwPhillips(px, 0, 3.8, 1.35));
+    const onOff = labelPlane("OFF       ON", 16, 3.4, { fg: "#e5e9ed", size: 23 });
+    onOff.position.set(0, 5.2, 3.7);
+    g.add(onOff);
   },
 
   ldr: (g, _d, sx) => {
@@ -803,14 +813,16 @@ const models: Record<string, Model> = {
   "keypad-4x4": (g, _d, sx) => {
     g.add(roundedBox(34, 34, 4, 2, mat("#23262b", { rough: 0.65 })));
     const front = 2.7;
+    const legends = ["1", "2", "3", "A", "4", "5", "6", "B", "7", "8", "9", "C", "*", "0", "#", "D"];
     for (let r = 0; r < 4; r++)
       for (let c = 0; c < 4; c++) {
-        const key = new THREE.Mesh(
-          new THREE.BoxGeometry(6, 6, 1.6),
-          mat(r === 0 && c === 0 ? "#cfd4da" : "#3a4048", { rough: 0.6 }),
-        );
-        key.position.set(-11.5 + c * 7.7, -11.5 + r * 7.7, front + 0.4);
+        const x = -11.5 + c * 7.7, y = -11.5 + r * 7.7;
+        const key = roundedBox(6.1, 6.1, 2.2, 0.9, mat(r === 0 && c === 0 ? "#cfd4da" : "#3a4048", { rough: 0.55 }));
+        key.position.set(x, y, front + 0.4);
         g.add(key);
+        const legend = labelPlane(legends[r * 4 + c], 3, 3.2, { fg: r === 0 && c === 0 ? "#20242a" : "#eef1f4", size: 24 });
+        legend.position.set(x, y, front + 1.65);
+        g.add(legend);
       }
     const tag = labelPlane("4×4", 12, 4, { fg: "#9aa2ab", size: 26 });
     tag.position.set(0, 14.4, front);
@@ -841,8 +853,11 @@ const models: Record<string, Model> = {
       );
       nub.position.set(-8.5 + i * 8.5, i % 2 === 0 ? -2.2 : 2.2, front);
       g.add(nub);
-      const tag = labelPlane(String(i + 1), 3, 3, { fg: "#9aa2ab", size: 24 });
-      tag.position.set(-8.5 + i * 8.5, -5.6, front);
+      const rockerMark = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4, 0.45), mat("#58616b", { rough: 0.6 }));
+      rockerMark.position.set(-8.5 + i * 8.5, i % 2 === 0 ? -2.2 : 2.2, front + 1.05);
+      g.add(rockerMark);
+      const tag = labelPlane(String(i + 1), 3, 3, { fg: "#d8dde2", size: 24 });
+      tag.position.set(-8.5 + i * 8.5, -5.8, front + 0.2);
       g.add(tag);
     }
     // extra poles: top/bottom rows at x=±18 (matches terminalPos)
@@ -1062,7 +1077,28 @@ const models: Record<string, Model> = {
     can.rotation.z = Math.PI / 2;
     can.position.x = -8;
     g.add(can);
-    g.add(roundedBox(15, 15, 14, 1.8, mat("#2b2f36", { rough: 0.6 })));
+    // motor barrel cooling ribs and rear end-cap
+    for (const xx of [-14, -10, -6, -2]) {
+      const fin = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, 1.05, 24), DARK_METAL());
+      fin.rotation.z = Math.PI / 2;
+      fin.position.set(xx, 0, 0);
+      g.add(fin);
+    }
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 7.6, 2.2, 24), mat("#69727d", { metal: 0.55, rough: 0.42 }));
+    cap.rotation.z = Math.PI / 2;
+    cap.position.x = -18;
+    g.add(cap);
+    g.add(roundedBox(17, 17, 14, 2, mat("#353b43", { rough: 0.56 })));
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 2, 28), STEEL());
+    flange.rotation.z = Math.PI / 2;
+    flange.position.x = 9;
+    g.add(flange);
+    for (const [by, bz] of [[-5.8, -5.8], [5.8, -5.8], [-5.8, 5.8], [5.8, 5.8]] as const) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.9, 6), BRASS());
+      bolt.rotation.z = Math.PI / 2;
+      bolt.position.set(10.4, by, bz);
+      g.add(bolt);
+    }
     const shaft = new THREE.Mesh(
       new THREE.CylinderGeometry(1.8, 1.8, 8, 12),
       METAL(),
