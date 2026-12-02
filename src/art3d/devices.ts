@@ -568,36 +568,41 @@ const models: Record<string, Model> = {
   "ambient-light": (g, _d, sx) => {
     g.add(pinX(sx * -30, sx * -11, 0, 0, 1.1, METAL()));
     g.add(pinX(sx * 11, sx * 30, 0, 0, 1.1, METAL()));
-    g.add(roundedBox(22, 13, 3, 1.5, mat("#1e4d3a", { rough: 0.7 })));
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(4.4, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      mat("#20242a", { rough: 0.4 }),
-    );
-    dome.position.z = 1.6;
+    g.add(roundedBox(24, 15, 3.6, 1.6, PCB_GREEN()));
+    const sensorPkg = roundedBox(12, 11, 4, 1.4, PLASTIC_BLACK());
+    sensorPkg.position.set(0, -1, 2.1);
+    g.add(sensorPkg);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(4.7, 0.8, 10, 28), CHROME());
+    bezel.position.set(0, -1, 4.3);
+    g.add(bezel);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: "#202b32", roughness: 0.18, transmission: 0.12, clearcoat: 0.8 }));
+    dome.position.set(0, -1, 3.2);
     g.add(dome);
-    const eye = new THREE.Mesh(
-      new THREE.SphereGeometry(2.2, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-      mat("#3f6f8f", { rough: 0.2 }),
-    );
-    eye.position.z = 1.8;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(2, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat("#4c91b3", { rough: 0.2 }));
+    eye.position.set(0, -1, 3.4);
     g.add(eye);
-    const tag = labelPlane("ALS", 7, 3.2, { fg: "#9aa2ab", size: 24 });
-    tag.position.set(0, -4.6, 1.7);
-    g.add(tag);
+    const id = labelPlane("ALS · LUX", 10, 3, { fg: "#c7d6cd", size: 22 });
+    id.position.set(0, 5, 2.5);
+    g.add(id);
   },
 
   "flex-sensor": (g, _d, sx) => {
     g.add(pinX(sx * -30, sx * -20, 0, 0, 1.1, METAL()));
     g.add(pinX(sx * 20, sx * 30, 0, 0, 1.1, METAL()));
-    g.add(roundedBox(40, 9, 1.6, 1, mat("#2a2f36", { rough: 0.7 })));
-    for (let i = -1; i <= 1; i++) {
-      const trace = new THREE.Mesh(
-        new THREE.BoxGeometry(32, 0.9, 0.4),
-        mat("#c9a227", { rough: 0.5 }),
-      );
-      trace.position.set(0, i * 2.4, 1.05);
-      trace.material;
+    g.add(roundedBox(42, 11, 2.2, 1.2, mat("#d1844b", { rough: 0.72 })));
+    const resistive = roundedBox(31, 7.2, 0.8, 0.4, mat("#282b30", { rough: 0.8 }));
+    resistive.position.z = 1.45;
+    g.add(resistive);
+    // printed serpentine copper electrodes on flexible polyimide film
+    for (let i = -2; i <= 2; i++) {
+      const trace = new THREE.Mesh(new THREE.BoxGeometry(30, 0.75, 0.4), mat("#d5aa4c", { metal: 0.64, rough: 0.42 }));
+      trace.position.set(0, i * 1.35, 1.95);
       g.add(trace);
+    }
+    for (const xx of [-13, 13]) {
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.8, 6.2, 0.4), BRASS());
+      bridge.position.set(xx, 0, 1.95);
+      g.add(bridge);
     }
     for (const px of [-17.5, 17.5]) {
       const pad = new THREE.Mesh(
@@ -628,13 +633,20 @@ const models: Record<string, Model> = {
     ring.rotation.x = Math.PI / 2;
     ring.position.z = 1.4;
     g.add(ring);
-    const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.2, 3.2, 0.9, 20),
-      mat("#9a958c", { rough: 0.8 }),
-    );
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.8, 10, 32), CHROME());
+    bezel.position.z = 1.6;
+    g.add(bezel);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.9, 24), mat("#9a958c", { rough: 0.8 }));
     core.rotation.x = Math.PI / 2;
     core.position.z = 1.5;
     g.add(core);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.5, 0.65, 20), mat("#c7c1b5", { metal: 0.18, rough: 0.55 }));
+    cap.rotation.x = Math.PI / 2;
+    cap.position.z = 2.15;
+    g.add(cap);
+    const id = labelPlane("FSR · 10 kg", 12, 3.2, { fg: "#57544e", size: 22 });
+    id.position.set(0, 8, 1.2);
+    g.add(id);
   },
 
   "ir-sensor": (g, _d, sx) => {
@@ -648,6 +660,16 @@ const models: Record<string, Model> = {
     lens.rotation.x = Math.PI / 2;
     lens.position.set(sx * -3, 0, 3.6);
     g.add(lens);
+    const lensRing = new THREE.Mesh(new THREE.TorusGeometry(4.9, 0.72, 10, 28), CHROME());
+    lensRing.position.set(sx * -3, 0, 4.1);
+    g.add(lensRing);
+    const window = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 3.7, 0.6, 24), new THREE.MeshPhysicalMaterial({ color: "#254a5e", roughness: 0.2, transmission: 0.35, thickness: 0.3 }));
+    window.rotation.x = Math.PI / 2;
+    window.position.set(sx * -3, 0, 4.35);
+    g.add(window);
+    const ic = roundedBox(6, 4.5, 1.2, 0.45, PLASTIC_BLACK());
+    ic.position.set(sx * 4, 5, 3.3);
+    g.add(ic);
     const led = new THREE.Mesh(
       new THREE.CylinderGeometry(1.7, 1.7, 1.4, 14),
       freshMat("#e2483c", { rough: 0.3, emissive: "#ff5a4c" }),
@@ -1149,33 +1171,34 @@ const models: Record<string, Model> = {
     g.add(pinX(sx * -30, sx * -14, 0, 0, 1.1, METAL()));
     g.add(pinX(sx * 14, sx * 30, 0, 0, 1.1, METAL()));
     g.add(roundedBox(20, 36, 7, 3, mat("#1b1e23", { rough: 0.6 })));
-    const domeMat = freshMat("#6b21a8", {
-      rough: 0.3,
-      emissive: d.lit ? "#a855f7" : "#000000",
-    });
+    const emitterRing = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.75, 10, 24), CHROME());
+    emitterRing.position.set(0, -13, 4.9);
+    g.add(emitterRing);
+    const domeMat = freshMat("#6b21a8", { rough: 0.22, emissive: d.lit ? "#a855f7" : "#000000" });
     domeMat.emissiveIntensity = d.lit ? 1.1 : 0.1;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.4, 14, 10), domeMat);
-    dome.scale.z = 0.6;
-    dome.position.set(0, -13, 4);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.1, 20, 14), domeMat);
+    dome.scale.z = 0.58;
+    dome.position.set(0, -13, 4.3);
     g.add(dome);
-    const btn = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.6, 3.6, 1.6, 16),
-      mat(d.lit ? "#22c55e" : "#3a3f46", { rough: 0.6 }),
-    );
-    btn.rotation.x = Math.PI / 2;
-    btn.position.set(0, -3, 4.1);
-    g.add(btn);
-    for (const yy of [5, 11]) {
-      const b = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.2, 2.2, 1.4, 12),
-        mat("#4b5563", { rough: 0.7 }),
-      );
-      b.rotation.x = Math.PI / 2;
-      b.position.set(yy > 8 ? -3.5 : 3.5, yy, 4);
-      g.add(b);
+    // tactile 3×4 keypad with distinct function keys
+    const keys = ["PWR", "MODE", "▲", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
+      const x = (c - 1) * 5.7, y = -5 + r * 5.2;
+      const key = roundedBox(4.7, 4.1, 1.7, 1.1, r === 0 && c === 0 ? mat("#b33b35", { rough: 0.5 }) : mat("#454b54", { rough: 0.62 }));
+      key.position.set(x, y, 4.2);
+      g.add(key);
+      const legend = labelPlane(keys[r * 3 + c], 4, 2.4, { fg: "#eef1f4", size: 18 });
+      legend.position.set(x, y, 5.2);
+      g.add(legend);
     }
-    const tag = labelPlane("IR TX", 10, 4, { fg: "#9aa2ab", size: 28 });
-    tag.position.set(0, 15, 3.7);
+    const door = roundedBox(15, 5, 0.8, 1.2, mat("#292d33", { rough: 0.7 }));
+    door.position.set(0, 15, 3.55);
+    g.add(door);
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(12, 0.45, 0.35), mat("#737b84", { rough: 0.7 }));
+    seam.position.set(0, 12.4, 4.05);
+    g.add(seam);
+    const tag = labelPlane("IR · 38 kHz", 12, 3.4, { fg: "#cfd4da", size: 22 });
+    tag.position.set(0, 17, 4.1);
     g.add(tag);
   },
 
